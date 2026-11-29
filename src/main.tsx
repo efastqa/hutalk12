@@ -21,6 +21,24 @@ class RootErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundar
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
+    const msg = error?.message || '';
+    if (
+      typeof window !== 'undefined' &&
+      (msg.includes('Invalid hook call') ||
+        msg.includes('Failed to fetch dynamically imported module') ||
+        msg.includes('Importing a module script failed'))
+    ) {
+      try {
+        const lastRetry = Number(sessionStorage.getItem('huta_chunk_recover_at') || '0');
+        if (Date.now() - lastRetry > 15000) {
+          sessionStorage.setItem('huta_chunk_recover_at', String(Date.now()));
+          window.location.reload();
+          return;
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
     console.error('[App ErrorBoundary]', error, info);
   }
 
