@@ -3537,7 +3537,10 @@ For quick inquiries, call or send a message via WhatsApp!`;
       throw new Error('Could not register E-Store in the database. Please reduce image sizes or try again.');
     }
 
-    // Update cache
+    // Update cache & record guest store ownership for vendor product management
+    if (!data.ownerId) {
+      this.addGuestEStoreId(id);
+    }
     try {
       const cached = localStorage.getItem('huta_estores_cache');
       const list: EStore[] = cached ? JSON.parse(cached) : [];
@@ -3546,6 +3549,28 @@ For quick inquiries, call or send a message via WhatsApp!`;
     } catch {}
 
     return budgetedStore;
+  },
+
+  getGuestEStoreIds(): string[] {
+    try {
+      const raw = localStorage.getItem('huta_guest_estore_ids');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  },
+
+  addGuestEStoreId(id: string): void {
+    try {
+      const ids = this.getGuestEStoreIds();
+      if (!ids.includes(id)) {
+        ids.unshift(id);
+        localStorage.setItem('huta_guest_estore_ids', JSON.stringify(ids.slice(0, 60)));
+      }
+    } catch {
+      // ignore
+    }
   },
 
   async updateEStore(id: string, data: Partial<EStore>): Promise<EStore> {

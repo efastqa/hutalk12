@@ -569,6 +569,24 @@ export const EStorePage: React.FC<EStorePageProps> = ({
     (typeof api.isAdminLoggedIn === 'function' && api.isAdminLoggedIn()) ||
     localStorage.getItem('huta_admin') === 'true';
 
+  // Track E-Stores registered from this browser for non-signed-in vendors
+  const [guestOwnedEStoreIds, setGuestOwnedEStoreIds] = useState<string[]>(() =>
+    typeof api.getGuestEStoreIds === 'function' ? api.getGuestEStoreIds() : []
+  );
+
+  // Only the store owner (signed-in creator or guest browser creator) or admin can add products to a store
+  const canManageStoreProducts = (store: EStore | null | undefined): boolean => {
+    if (!store) return false;
+    if (hasAdminPrivileges) return true;
+    if (currentUser?.id && store.ownerId && currentUser.id === store.ownerId) {
+      return true;
+    }
+    if (!store.ownerId && guestOwnedEStoreIds.includes(store.id)) {
+      return true;
+    }
+    return false;
+  };
+
   // Main view toggle: 'stores' or 'products'
   const [activeView, setActiveView] = useState<'stores' | 'products'>('stores');
 
@@ -1052,6 +1070,12 @@ export const EStorePage: React.FC<EStorePageProps> = ({
         products: initialProducts,
       });
 
+      if (!currentUser?.id && typeof api.addGuestEStoreId === 'function') {
+        api.addGuestEStoreId(newStore.id);
+      }
+      if (typeof api.getGuestEStoreIds === 'function') {
+        setGuestOwnedEStoreIds(api.getGuestEStoreIds());
+      }
       onStoresChange([newStore, ...stores]);
       setIsRegisterModalOpen(false);
       setSelectedStore(newStore);
@@ -1083,8 +1107,12 @@ export const EStorePage: React.FC<EStorePageProps> = ({
     }
   };
 
-  // Open Add Product Modal for a specific store
+  // Open Add Product Modal for a specific store (Owner or Admin only)
   const handleOpenAddProduct = (store: EStore) => {
+    if (!canManageStoreProducts(store)) {
+      onToast('Only the store owner can add products to this store.', 'error');
+      return;
+    }
     setTargetStoreForProduct(store);
     setProdForm({
       name: '',
@@ -1100,10 +1128,15 @@ export const EStorePage: React.FC<EStorePageProps> = ({
     setIsAddProductModalOpen(true);
   };
 
-  // Add Product Submit
+  // Add Product Submit (Owner or Admin only)
   const handleAddProductSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!targetStoreForProduct) return;
+    if (!canManageStoreProducts(targetStoreForProduct)) {
+      onToast('Only the store owner can add products to this store.', 'error');
+      setIsAddProductModalOpen(false);
+      return;
+    }
     if (!prodForm.name.trim()) {
       onToast('Please enter the product name', 'error');
       return;
@@ -2854,14 +2887,16 @@ export const EStorePage: React.FC<EStorePageProps> = ({
                     <span>Chat on WhatsApp ({selectedStore.whatsapp})</span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleOpenAddProduct(selectedStore)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-100 font-bold text-xs ml-auto cursor-pointer"
-                  >
-                    <PlusCircle className="w-4 h-4" />
-                    <span>+ Add Product to this Store</span>
-                  </button>
+                  {canManageStoreProducts(selectedStore) && (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenAddProduct(selectedStore)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-100 font-bold text-xs ml-auto cursor-pointer"
+                    >
+                      <PlusCircle className="w-4 h-4" />
+                      <span>+ Add Product to this Store</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Store Catalog */}
@@ -2875,14 +2910,20 @@ export const EStorePage: React.FC<EStorePageProps> = ({
 
                   {(!selectedStore.products || selectedStore.products.length === 0) ? (
                     <div className="text-center py-10 bg-gray-50 dark:bg-[#1E2230] rounded-2xl p-6">
-                      <p className="text-xs text-gray-500 mb-3">No products added yet for this store.</p>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenAddProduct(selectedStore)}
-                        className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
-                      >
-                        + Add First Product
-                      </button>
+                      <p className="text-xs text-gray-500 mb-3">
+                        {canManageStoreProducts(selectedStore)
+                          ? 'No products added yet for this store.'
+                          : 'No products listed in this store catalog yet. Visit the official website or chat on WhatsApp.'}
+                      </p>
+                      {canManageStoreProducts(selectedStore) && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenAddProduct(selectedStore)}
+                          className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
+                        >
+                          + Add First Product
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 min-[340px]:grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4">
@@ -3235,7 +3276,7 @@ export const EStorePage: React.FC<EStorePageProps> = ({
       {/* MODAL 3: Add Product Modal                                    */}
       {/* ------------------------------------------------------------- */}
       <AnimatePresence>
-        {isAddProductModalOpen && targetStoreForProduct && (
+        {isAddProductModalOpen && targetStoreForProduct && canManageStoreProducts(targetStoreForProduct) && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/75 backdrop-blur-sm overflow-y-auto">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
