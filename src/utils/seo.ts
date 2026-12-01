@@ -1,4 +1,4 @@
-import type { EStore, Listing, ViewTab } from '../types';
+import type { EStore, LifeHubSectionId, Listing, ViewTab } from '../types';
 
 export interface SriLankaDistrictSeo {
   name: string;
@@ -150,6 +150,7 @@ export function buildTabSeoPath(
   tab: ViewTab,
   options?: {
     hutaInFocus?: 'all' | 'society' | 'travel' | 'events';
+    lifeHubFocus?: LifeHubSectionId;
     selectedLocation?: string;
     selectedCategory?: string;
   }
@@ -164,6 +165,23 @@ export function buildTabSeoPath(
       if (options?.hutaInFocus === 'travel') return '/travel';
       if (options?.hutaInFocus === 'society') return '/society';
       return '/huta-in';
+    case 'life_hub':
+      switch (options?.lifeHubFocus) {
+        case 'boardings':
+          return '/boardings-finder';
+        case 'services':
+          return '/services-directory';
+        case 'jobs':
+          return '/jobs-board';
+        case 'rates':
+          return '/daily-rates';
+        case 'alerts':
+          return '/lost-found-blood';
+        case 'catering':
+          return '/bakers-catering';
+        default:
+          return '/sri-lanka-hub';
+      }
     case 'hot_news':
       return '/news';
     case 'donate':
@@ -201,6 +219,7 @@ export interface ParsedSeoRoute {
   listingId?: string;
   storeId?: string;
   hutaInFocus?: 'all' | 'society' | 'travel' | 'events';
+  lifeHubFocus?: LifeHubSectionId;
 }
 
 export function parseSeoRoute(pathname: string, search: string = ''): ParsedSeoRoute {
@@ -242,6 +261,27 @@ export function parseSeoRoute(pathname: string, search: string = ''): ParsedSeoR
   if (lowerPath === '/huta-in') {
     return { tab: 'huta_in', hutaInFocus: 'all' };
   }
+  if (lowerPath === '/sri-lanka-hub') {
+    return { tab: 'life_hub', lifeHubFocus: 'boardings' };
+  }
+  if (lowerPath === '/boardings-finder') {
+    return { tab: 'life_hub', lifeHubFocus: 'boardings' };
+  }
+  if (lowerPath === '/services-directory') {
+    return { tab: 'life_hub', lifeHubFocus: 'services' };
+  }
+  if (lowerPath === '/jobs-board') {
+    return { tab: 'life_hub', lifeHubFocus: 'jobs' };
+  }
+  if (lowerPath === '/daily-rates') {
+    return { tab: 'life_hub', lifeHubFocus: 'rates' };
+  }
+  if (lowerPath === '/lost-found-blood') {
+    return { tab: 'life_hub', lifeHubFocus: 'alerts' };
+  }
+  if (lowerPath === '/bakers-catering') {
+    return { tab: 'life_hub', lifeHubFocus: 'catering' };
+  }
   if (lowerPath === '/news' || lowerPath === '/hot-news') {
     return { tab: 'hot_news' };
   }
@@ -273,6 +313,7 @@ export function parseSeoRoute(pathname: string, search: string = ''): ParsedSeoR
 
   if (tabParam === 'estore') return { tab: 'estore', storeId: storeParam };
   if (tabParam === 'huta_in') return { tab: 'huta_in', hutaInFocus: 'all' };
+  if (tabParam === 'life_hub') return { tab: 'life_hub', lifeHubFocus: (params.get('section') as LifeHubSectionId) || 'boardings' };
   if (tabParam === 'hot_news') return { tab: 'hot_news' };
   if (tabParam === 'donate') return { tab: 'donate' };
   if (tabParam === 'buyer_requests') return { tab: 'buyer_requests' };
@@ -579,6 +620,51 @@ export function buildSeoMetaPayload(options: {
         '@type': 'WebPage',
         name: 'Donate Sri Lanka — HUTA.LK',
         url: `${origin}/donate`,
+      },
+    };
+  }
+
+  if (route.tab === 'life_hub') {
+    const focusPath = buildTabSeoPath('life_hub', { lifeHubFocus: route.lifeHubFocus });
+    const focusTitles: Record<LifeHubSectionId, { title: string; desc: string }> = {
+      boardings: {
+        title: 'Boarding, Hostels & Roommates Finder in Sri Lanka | HUTA.LK',
+        desc: 'Find verified university boardings, hostels, annexes, and roommates near Colombo, Moratuwa, Peradeniya, Kelaniya, SLIIT & Jaffna.',
+      },
+      services: {
+        title: 'Skilled Services & Local Trades Directory Sri Lanka | HUTA.LK',
+        desc: 'Hire verified electricians, plumbers, AC technicians, mechanics, painters, photographers & tutors across all 25 Sri Lankan districts.',
+      },
+      jobs: {
+        title: 'Sri Lanka & Foreign Jobs Board — Local, Remote & Overseas | HUTA.LK',
+        desc: 'Browse local Sri Lanka full-time, part-time, remote IT & verified overseas job vacancies with LKR salary ranges and quick apply.',
+      },
+      rates: {
+        title: 'Daily Sri Lanka Rates Tracker — Fuel, 22K Gold & Market Prices | HUTA.LK',
+        desc: 'Check Sri Lanka petrol & diesel prices, 22K/24K gold per pavan, LKR exchange rates, and Pettah market produce rates in one place.',
+      },
+      alerts: {
+        title: 'Lost & Found + Urgent Blood Donor Board Sri Lanka | HUTA.LK',
+        desc: 'Post urgent blood donor requests by blood group and hospital, or report lost NICs, passports, pets & valuables across Sri Lanka.',
+      },
+      catering: {
+        title: 'Home Bakers, Catering & Event Vendors Hub Sri Lanka | HUTA.LK',
+        desc: 'Discover Sri Lankan wedding caterers, custom cake bakers, traditional sweetmeats, halal catering, florists & event decorators.',
+      },
+    };
+    const meta = focusTitles[route.lifeHubFocus || 'boardings'];
+    return {
+      title: meta.title,
+      description: meta.desc,
+      canonicalUrl: `${origin}${focusPath}`,
+      ogType: 'website',
+      ogImage: `${origin}${DEFAULT_SEO_OG_IMAGE}`,
+      robots: 'index, follow',
+      jsonLd: {
+        '@context': 'https://schema.org',
+        '@type': 'WebPage',
+        name: meta.title,
+        url: `${origin}${focusPath}`,
       },
     };
   }

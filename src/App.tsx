@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import { MotionConfig, AnimatePresence, motion } from 'motion/react';
-import { Listing, User, ViewTab, EventItem, HeroAd, HeroAdSettings, PromoSlide, PromoSlidesSettings, VideoReelItem, EStore, HotNewsArticle, BuyerRequest, DonationCause } from './types';
+import { Listing, User, ViewTab, LifeHubSectionId, EventItem, HeroAd, HeroAdSettings, PromoSlide, PromoSlidesSettings, VideoReelItem, EStore, HotNewsArticle, BuyerRequest, DonationCause } from './types';
 import { api } from './services/api';
 
 // Core Eager Shell & Marketplace Components
 import { Navbar } from './components/Navbar';
 import { HeroSearch } from './components/HeroSearch';
 import { BuyerRequestsBoard, BuyerRequestsHomeStrip } from './components/BuyerRequestsBoard';
+import { LifeHubQuickStrip } from './components/LifeHubQuickStrip';
 import { CategoryGrid } from './components/CategoryGrid';
 import { PromoAdSlider } from './components/PromoAdSlider';
 import { ListingsSection } from './components/ListingsSection';
@@ -34,6 +35,7 @@ import { MapPin, Sparkles, PlusCircle, Calendar, ArrowRight, MessageSquarePlus }
 // Lazy-loaded Secondary Pages & Heavy Modals for Fast First Paint
 const EStorePage = lazy(() => import('./components/EStorePage').then((m) => ({ default: m.EStorePage })));
 const HutaInPage = lazy(() => import('./components/HutaInPage').then((m) => ({ default: m.HutaInPage })));
+const SriLankaLifeHubPage = lazy(() => import('./components/SriLankaLifeHubPage').then((m) => ({ default: m.SriLankaLifeHubPage })));
 const HotNewsPage = lazy(() => import('./components/HotNewsPage').then((m) => ({ default: m.HotNewsPage })));
 const DonateSriLankaPage = lazy(() => import('./components/DonateSriLankaPage').then((m) => ({ default: m.DonateSriLankaPage })));
 const AllCategoriesPage = lazy(() => import('./components/AllCategoriesPage').then((m) => ({ default: m.AllCategoriesPage })));
@@ -128,6 +130,9 @@ export default function App() {
   );
   const [hutaInFocus, setHutaInFocus] = useState<'all' | 'society' | 'travel' | 'events' | undefined>(
     () => initialRoute.hutaInFocus
+  );
+  const [lifeHubFocus, setLifeHubFocus] = useState<LifeHubSectionId>(
+    () => initialRoute.lifeHubFocus || 'boardings'
   );
   const [promoSlides, setPromoSlides] = useState<PromoSlide[]>(() => {
     try {
@@ -309,6 +314,8 @@ export default function App() {
         targetPath = buildEStoreSeoPath(targetEStoreForView);
       } else if (currentTab === 'huta_in') {
         targetPath = buildTabSeoPath('huta_in', { hutaInFocus });
+      } else if (currentTab === 'life_hub') {
+        targetPath = buildTabSeoPath('life_hub', { lifeHubFocus });
       } else {
         targetPath = buildTabSeoPath(currentTab, {
           selectedLocation,
@@ -340,6 +347,7 @@ export default function App() {
     selectedListing,
     targetEStoreForView,
     hutaInFocus,
+    lifeHubFocus,
     pendingListingIdFromUrl,
     pendingStoreIdFromUrl,
   ]);
@@ -372,6 +380,9 @@ export default function App() {
         setSelectedCategory(parsed.category || 'All');
         setSelectedLocation(parsed.district || 'All Sri Lanka');
         setHutaInFocus(parsed.hutaInFocus);
+        if (parsed.lifeHubFocus) {
+          setLifeHubFocus(parsed.lifeHubFocus);
+        }
 
         if (parsed.listingId) {
           const found = listings.find((l) => l.id === parsed.listingId);
@@ -993,6 +1004,7 @@ export default function App() {
         listingId: selectedListing?.id,
         storeId: targetEStoreForView?.id,
         hutaInFocus,
+        lifeHubFocus,
       };
       const payload = buildSeoMetaPayload({
         origin,
@@ -1014,6 +1026,7 @@ export default function App() {
     selectedListing,
     targetEStoreForView,
     hutaInFocus,
+    lifeHubFocus,
     filteredListings,
     eStores.length,
   ]);
@@ -1174,6 +1187,12 @@ export default function App() {
     setIsQuickCreateOpen(false);
     setOpenBuyerRequestPostModal(true);
     setCurrentTab('buyer_requests');
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  };
+
+  const handleOpenLifeHub = (section: LifeHubSectionId = 'boardings') => {
+    setLifeHubFocus(section);
+    setCurrentTab('life_hub');
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   };
 
@@ -1665,6 +1684,9 @@ export default function App() {
               />
             </div>
 
+            {/* Sri Lanka Everyday Hubs Quick Launcher */}
+            <LifeHubQuickStrip onOpenSection={handleOpenLifeHub} />
+
             {/* HUTA IN Community & Events Hub Teaser Banner */}
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 my-6 sm:my-8">
               <div className="bg-[#111217] border border-[#2D2F39] rounded-3xl p-5 sm:p-8 text-white flex flex-col md:flex-row items-center justify-between gap-5 sm:gap-6 shadow-xl relative overflow-hidden">
@@ -1782,6 +1804,28 @@ export default function App() {
           />
         )}
 
+        {currentTab === 'life_hub' && (
+          <SriLankaLifeHubPage
+            activeSection={lifeHubFocus}
+            onChangeSection={(section) => setLifeHubFocus(section)}
+            listings={listings}
+            eStores={eStores}
+            currentUser={currentUser}
+            isAdminLoggedIn={isAdminLoggedIn}
+            selectedDistrict={selectedLocation}
+            onSelectListing={handleSelectListing}
+            onOpenPostAdWithCategory={handleQuickCreateSelectCategory}
+            onOpenEStore={(store) => {
+              setTargetEStoreForView(store || null);
+              setCurrentTab('estore');
+              window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+            }}
+            onOpenBuyerRequestBoard={() => setCurrentTab('buyer_requests')}
+            onBackToHome={() => setCurrentTab('marketplace')}
+            onToast={showToast}
+          />
+        )}
+
         {currentTab === 'hot_news' && (
           <HotNewsPage
             articles={hotNewsArticles}
@@ -1866,6 +1910,7 @@ export default function App() {
             onLogoutUser={handleLogoutUser}
             onLogoutAdmin={handleLogoutAdmin}
             onBackToHome={() => setCurrentTab('marketplace')}
+            onOpenLifeHub={handleOpenLifeHub}
             onToast={showToast}
             onOpenPolicy={handleOpenPolicy}
           />
@@ -2148,6 +2193,7 @@ export default function App() {
           onOpenAdminLogin={handleOpenAdminPortal}
           onOpenAppStore={() => setIsAppStoreOpen(true)}
           onSelectTab={setCurrentTab}
+          onOpenLifeHub={handleOpenLifeHub}
           onOpenPolicy={handleOpenPolicy}
         />
       )}

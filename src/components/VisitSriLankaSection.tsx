@@ -29,6 +29,7 @@ import {
   ArrowUpRight,
 } from 'lucide-react';
 import { SriLankaTravelTools } from './SriLankaTravelTools';
+import { VisitSriLankaDiscoveryHub } from './VisitSriLankaDiscoveryHub';
 
 import visitSriLankaIcon from '../assets/images/visit_srilanka_icon_3d_1794991123817.jpg';
 import colomboCityImg from '../assets/images/srilanka_colombo_city_1794991124705.jpg';
@@ -1517,6 +1518,12 @@ export const VisitSriLankaSection: React.FC<VisitSriLankaSectionProps> = ({
           {/* Smart Island Trip Planner: Interactive Route Map, Wildlife & Surf Seasons, Scenic Train & Express Bus Timetable */}
           <SriLankaTravelTools
             onSelectChapter={handleSelectChapter}
+            onSelectCategory={onSelectCategory}
+            onToast={onToast}
+          />
+
+          {/* Interactive Sri Lanka Discovery Hub: Itineraries, Cuisine, 9 Provinces & 25 Districts, Budget & LKR, Calendar */}
+          <VisitSriLankaDiscoveryHub
             onSelectCategory={onSelectCategory}
             onToast={onToast}
           />

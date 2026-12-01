@@ -566,6 +566,7 @@ const DONATIONS_FILE = path.join(DATA_DIR, 'donations.json');
 const SOCIETY_REQUESTS_FILE = path.join(DATA_DIR, 'society-requests.json');
 const TRAVEL_BOOKINGS_FILE = path.join(DATA_DIR, 'travel-bookings.json');
 const TRAVEL_CONFIG_FILE = path.join(DATA_DIR, 'travel-config.json');
+const COMMUNITY_ALERTS_FILE = path.join(DATA_DIR, 'community-alerts.json');
 
 interface AdminConfig {
   password?: string;
@@ -1856,6 +1857,160 @@ function saveStoredSocietyRequests(items: SocietyHelpRequest[]) {
   }
 }
 
+interface ServerCommunityAlertResponse {
+  id: string;
+  responderName: string;
+  responderPhone: string;
+  message: string;
+  createdAt: string;
+}
+
+interface ServerCommunityAlert {
+  id: string;
+  alertType: 'blood' | 'lost' | 'found';
+  title: string;
+  district: string;
+  location: string;
+  bloodGroup?: string;
+  hospital?: string;
+  unitsNeeded?: number;
+  urgency: 'critical' | 'urgent' | 'normal';
+  itemType?: string;
+  rewardNote?: string;
+  description: string;
+  contactName: string;
+  contactPhone: string;
+  status: 'active' | 'resolved';
+  responsesCount: number;
+  responses: ServerCommunityAlertResponse[];
+  userId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+const DEFAULT_COMMUNITY_ALERTS: ServerCommunityAlert[] = [
+  {
+    id: 'alert_blood_nhsl_01',
+    alertType: 'blood',
+    title: 'Urgent O- Negative Blood Needed — Surgical Ward 18',
+    district: 'Colombo',
+    location: 'Maradana / National Hospital Colombo (NHSL)',
+    bloodGroup: 'O-',
+    hospital: 'National Hospital of Sri Lanka (Colombo)',
+    unitsNeeded: 2,
+    urgency: 'critical',
+    description: 'Emergency cardiac surgery scheduled early morning. Healthy O- donors aged 18–55 kindly contact Ward 18 coordinator or call directly.',
+    contactName: 'Nuwan Perera (Family Coordinator)',
+    contactPhone: '077 412 8890',
+    status: 'active',
+    responsesCount: 1,
+    responses: [
+      {
+        id: 'resp_01',
+        responderName: 'Kavindu Jayasinghe',
+        responderPhone: '071 290 1122',
+        message: 'O- donor in Borella, available tomorrow 8:30 AM at NHSL Blood Bank.',
+        createdAt: new Date(Date.now() - 3600000 * 3).toISOString(),
+      },
+    ],
+    userId: 'seed_community',
+    createdAt: new Date(Date.now() - 3600000 * 8).toISOString(),
+    updatedAt: new Date(Date.now() - 3600000 * 3).toISOString(),
+  },
+  {
+    id: 'alert_blood_kandy_02',
+    alertType: 'blood',
+    title: 'A+ Platelets / Whole Blood Support — Kandy National Hospital',
+    district: 'Kandy',
+    location: 'Peradeniya Road, Kandy',
+    bloodGroup: 'A+',
+    hospital: 'Kandy National Hospital Blood Bank',
+    unitsNeeded: 3,
+    urgency: 'urgent',
+    description: 'Needed for dengue recovery ward patient. Blood bank open 8:00 AM to 4:00 PM daily; bring NIC when donating.',
+    contactName: 'Fathima Rizna',
+    contactPhone: '076 809 3341',
+    status: 'active',
+    responsesCount: 0,
+    responses: [],
+    userId: 'seed_community',
+    createdAt: new Date(Date.now() - 3600000 * 14).toISOString(),
+    updatedAt: new Date(Date.now() - 3600000 * 14).toISOString(),
+  },
+  {
+    id: 'alert_lost_nic_03',
+    alertType: 'lost',
+    title: 'Lost Brown Leather Wallet with NIC & Driving License near Fort',
+    district: 'Colombo',
+    location: 'Colombo Fort Railway Station — Platform 2 / Bus Stand',
+    urgency: 'urgent',
+    itemType: 'NIC / Wallet / ID',
+    rewardNote: 'Cash reward offered — keep cash, only need NIC & bank cards back',
+    description: 'Misplaced around 6:15 PM near Fort Railway Station exit heading toward Pettah. Name on NIC: D.M.Kasun Bandara.',
+    contactName: 'Kasun Bandara',
+    contactPhone: '070 331 9945',
+    status: 'active',
+    responsesCount: 0,
+    responses: [],
+    userId: 'seed_community',
+    createdAt: new Date(Date.now() - 3600000 * 20).toISOString(),
+    updatedAt: new Date(Date.now() - 3600000 * 20).toISOString(),
+  },
+  {
+    id: 'alert_found_pet_04',
+    alertType: 'found',
+    title: 'Found Friendly Golden-Tan Puppy Wearing Blue Collar',
+    district: 'Colombo',
+    location: 'High Level Road, Maharagama (Near Wattegedara Junction)',
+    urgency: 'normal',
+    itemType: 'Pet / Animal',
+    description: 'Safe with our family since this morning. Very tame, wearing a woven blue nylon collar with a small silver bell (no tag).',
+    contactName: 'Dilani Senanayake',
+    contactPhone: '077 952 4401',
+    status: 'active',
+    responsesCount: 0,
+    responses: [],
+    userId: 'seed_community',
+    createdAt: new Date(Date.now() - 3600000 * 5).toISOString(),
+    updatedAt: new Date(Date.now() - 3600000 * 5).toISOString(),
+  },
+];
+
+function getStoredCommunityAlerts(): ServerCommunityAlert[] {
+  try {
+    if (fs.existsSync(COMMUNITY_ALERTS_FILE)) {
+      const data = fs.readFileSync(COMMUNITY_ALERTS_FILE, 'utf-8');
+      const parsed = JSON.parse(data);
+      if (Array.isArray(parsed)) {
+        return parsed.map((a) => ({
+          ...a,
+          responses: Array.isArray(a.responses) ? a.responses : [],
+          responsesCount:
+            typeof a.responsesCount === 'number'
+              ? a.responsesCount
+              : Array.isArray(a.responses)
+              ? a.responses.length
+              : 0,
+        }));
+      }
+    } else {
+      fs.writeFileSync(COMMUNITY_ALERTS_FILE, JSON.stringify(DEFAULT_COMMUNITY_ALERTS, null, 2), 'utf-8');
+      return DEFAULT_COMMUNITY_ALERTS;
+    }
+  } catch (err) {
+    console.error('Error reading community alerts file', err);
+  }
+  return DEFAULT_COMMUNITY_ALERTS;
+}
+
+function saveStoredCommunityAlerts(alerts: ServerCommunityAlert[]) {
+  try {
+    fs.writeFileSync(COMMUNITY_ALERTS_FILE, JSON.stringify(alerts, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('Error saving community alerts file', err);
+  }
+}
+
 let listingsCache = getStoredListings();
 let usersCache = getStoredUsers();
 let eventsCache = getStoredEvents();
@@ -1870,6 +2025,7 @@ let donationsCache = getStoredDonations();
 let societyRequestsCache = getStoredSocietyRequests();
 let travelBookingsCache = getStoredTravelBookings();
 let travelConfigCache = getStoredTravelConfig();
+let communityAlertsCache = getStoredCommunityAlerts();
 
 // Lazy initialize Gemini client
 let genAIClient: GoogleGenAI | null = null;
@@ -6150,6 +6306,227 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
 
   app.delete('/api/admin/travel-bookings/:id', handleAdminDeleteTravelBooking);
   app.delete('/api/travel-bookings/:id', handleAdminDeleteTravelBooking);
+
+  // -------------------------------------------------------------
+  // Sri Lanka Daily Rates Tracker (Live FX + Fuel, Gold & Market Reference)
+  // -------------------------------------------------------------
+  let slFxCache: { fetchedAt: number; rates: Record<string, number>; live: boolean } | null = null;
+
+  app.get('/api/sl-rates', async (_req, res) => {
+    const fallbackUsdRates: Record<string, number> = {
+      LKR: 294.5,
+      EUR: 0.94,
+      GBP: 0.79,
+      AUD: 1.54,
+      AED: 3.6725,
+      SAR: 3.75,
+      SGD: 1.34,
+      INR: 84.5,
+    };
+
+    const nowMs = Date.now();
+    if (!slFxCache || nowMs - slFxCache.fetchedAt > 30 * 60 * 1000) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3500);
+        const fxRes = await fetch('https://open.er-api.com/v6/latest/USD', { signal: controller.signal });
+        clearTimeout(timer);
+        if (fxRes.ok) {
+          const fxJson = (await fxRes.json()) as { rates?: Record<string, number> };
+          if (fxJson?.rates?.LKR && Number(fxJson.rates.LKR) > 50) {
+            slFxCache = {
+              fetchedAt: nowMs,
+              rates: fxJson.rates,
+              live: true,
+            };
+          }
+        }
+      } catch {
+        // Use cached or fallback reference FX rates gracefully
+      }
+    }
+
+    const r = slFxCache?.rates || fallbackUsdRates;
+    const lkrPerUsd = Number(r.LKR) > 50 ? Number(r.LKR) : fallbackUsdRates.LKR;
+    const fxLiveSynced = Boolean(slFxCache?.live);
+
+    const calcLkr = (code: string) => {
+      if (code === 'USD') return Math.round(lkrPerUsd * 100) / 100;
+      const perUsd = Number(r[code]) || fallbackUsdRates[code] || 1;
+      return Math.round((lkrPerUsd / perUsd) * 100) / 100;
+    };
+
+    const payload = {
+      updatedAt: new Date(slFxCache?.fetchedAt || nowMs).toISOString(),
+      fxLiveSynced,
+      fxSourceNote: fxLiveSynced
+        ? 'Foreign exchange synced live; Sri Lanka fuel, Sea Street gold & produce rates shown as local daily reference.'
+        : 'Showing Sri Lanka daily market reference rates across Fuel, Sea Street Gold, FX & Pettah Produce.',
+      currencies: [
+        { code: 'USD', name: 'US Dollar', lkrPerUnit: calcLkr('USD'), unitLabel: '1 USD' },
+        { code: 'EUR', name: 'Euro', lkrPerUnit: calcLkr('EUR'), unitLabel: '1 EUR' },
+        { code: 'GBP', name: 'British Pound', lkrPerUnit: calcLkr('GBP'), unitLabel: '1 GBP' },
+        { code: 'AUD', name: 'Australian Dollar', lkrPerUnit: calcLkr('AUD'), unitLabel: '1 AUD' },
+        { code: 'AED', name: 'UAE Dirham', lkrPerUnit: calcLkr('AED'), unitLabel: '1 AED' },
+        { code: 'SAR', name: 'Saudi Riyal', lkrPerUnit: calcLkr('SAR'), unitLabel: '1 SAR' },
+        { code: 'SGD', name: 'Singapore Dollar', lkrPerUnit: calcLkr('SGD'), unitLabel: '1 SGD' },
+        { code: 'INR', name: 'Indian Rupee', lkrPerUnit: calcLkr('INR'), unitLabel: '1 INR' },
+      ],
+      fuelAndGas: [
+        { id: 'petrol_92', label: 'Lanka Petrol 92 Octane', sublabel: 'CEYPETCO & Lanka IOC Retail', priceLkr: 311, unit: 'Per Litre', changeNote: 'Standard retail pump rate' },
+        { id: 'petrol_95', label: 'Lanka Petrol 95 Octane Euro 4', sublabel: 'Premium Unleaded', priceLkr: 377, unit: 'Per Litre', changeNote: 'High compression / hybrid' },
+        { id: 'auto_diesel', label: 'Lanka Auto Diesel', sublabel: 'Transport & Commercial', priceLkr: 283, unit: 'Per Litre', changeNote: 'Islandwide pump rate' },
+        { id: 'super_diesel', label: 'Lanka Super Diesel 4 Star', sublabel: 'Low-Sulphur Euro 4', priceLkr: 319, unit: 'Per Litre', changeNote: 'Modern SUVs & pickups' },
+        { id: 'kerosene', label: 'Lanka Kerosene', sublabel: 'Domestic / Fisheries', priceLkr: 183, unit: 'Per Litre', changeNote: 'Subsidized utility rate' },
+        { id: 'litro_12_5', label: 'LP Gas Domestic Cylinder (12.5 kg)', sublabel: 'Litro / Laugfs Western Province Refill', priceLkr: 3690, unit: 'Per 12.5 kg', changeNote: 'District transport margin varies slightly' },
+      ],
+      goldRates: [
+        { id: 'gold_24k_pavan', label: '24K Pure Gold (1 Sovereign / Pavan)', sublabel: '8.00 Grams · Colombo Sea Street', priceLkr: 214500, unit: 'Per 8g Pavan', changeNote: '24K Bullion reference' },
+        { id: 'gold_22k_pavan', label: '22K Jewelry Gold (1 Sovereign / Pavan)', sublabel: '8.00 Grams · Colombo Sea Street', priceLkr: 198400, unit: 'Per 8g Pavan', changeNote: 'Most popular bridal jewelry standard' },
+        { id: 'gold_24k_gram', label: '24K Pure Gold (1 Gram)', sublabel: 'Spot Bullion Weight Rate', priceLkr: 26815, unit: 'Per Gram', changeNote: 'Excluding making charges' },
+        { id: 'gold_22k_gram', label: '22K Jewelry Gold (1 Gram)', sublabel: '916 Hallmarked Jewelry Weight', priceLkr: 24800, unit: 'Per Gram', changeNote: 'Excluding making charges' },
+      ],
+      produceRates: [
+        { id: 'rice_samba', label: 'White / Red Samba Rice', sublabel: 'Pettah & Marandagahamula Market', priceLkr: 240, unit: 'Per kg' },
+        { id: 'rice_nadu', label: 'Nadu Rice (Local)', sublabel: 'Islandwide Retail Benchmark', priceLkr: 230, unit: 'Per kg' },
+        { id: 'red_onion', label: 'Jaffna / Puttalam Red Onions', sublabel: 'Dambulla & Pettah Wholesale Avg', priceLkr: 420, unit: 'Per kg' },
+        { id: 'big_onion', label: 'Big Onions (Imported / Local)', sublabel: 'Colombo Manning Market', priceLkr: 295, unit: 'Per kg' },
+        { id: 'potatoes', label: 'Nuwara Eliya Potatoes', sublabel: 'Upcountry Wholesale / Retail', priceLkr: 360, unit: 'Per kg' },
+        { id: 'coconut', label: 'Fresh Mature Coconut (Large)', sublabel: 'Kurunegala & Gampaha Estates', priceLkr: 155, unit: 'Per Nut' },
+        { id: 'eggs_white', label: 'Farm Fresh Eggs (White / Brown)', sublabel: 'Kuliyapitiya & Retail Avg', priceLkr: 42, unit: 'Per Egg' },
+        { id: 'chicken_whole', label: 'Skinless Broiler Chicken', sublabel: 'Retail Butcher / Cold Store Avg', priceLkr: 1180, unit: 'Per kg' },
+        { id: 'dhal', label: 'Mysore Dhal (Red Split Lentils)', sublabel: 'Pettah Essential Imports', priceLkr: 290, unit: 'Per kg' },
+        { id: 'kelawalla', label: 'Yellowfin Tuna (Kelawalla)', sublabel: 'Peliyagoda Central Fish Market', priceLkr: 1650, unit: 'Per kg' },
+      ],
+    };
+
+    res.json(payload);
+  });
+
+  // -------------------------------------------------------------
+  // Lost & Found + Urgent Blood Donor Community Board
+  // -------------------------------------------------------------
+  app.get('/api/community-alerts', (req, res) => {
+    const alertType = String(req.query.type || '').trim();
+    const district = String(req.query.district || '').trim();
+    let list = [...communityAlertsCache].sort(
+      (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+    );
+    if (alertType && alertType !== 'all') {
+      list = list.filter((a) => a.alertType === alertType);
+    }
+    if (district && district !== 'All Sri Lanka') {
+      list = list.filter((a) => a.district.toLowerCase() === district.toLowerCase());
+    }
+    res.json(list);
+  });
+
+  app.post('/api/community-alerts', (req, res) => {
+    const body = req.body || {};
+    const title = String(body.title || '').trim();
+    const district = String(body.district || 'Colombo').trim();
+    const location = String(body.location || '').trim();
+    const contactPhone = String(body.contactPhone || '').trim();
+    const description = String(body.description || '').trim();
+
+    if (!title || !contactPhone || !description) {
+      return res.status(400).json({ error: 'Title, description, and contact phone are required.' });
+    }
+
+    const alertType: ServerCommunityAlert['alertType'] =
+      body.alertType === 'blood' || body.alertType === 'lost' || body.alertType === 'found'
+        ? body.alertType
+        : 'lost';
+    const urgency: ServerCommunityAlert['urgency'] =
+      body.urgency === 'critical' || body.urgency === 'urgent' ? body.urgency : 'normal';
+
+    const now = new Date().toISOString();
+    const created: ServerCommunityAlert = {
+      id: `alert_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      alertType,
+      title: title.slice(0, 180),
+      district: district.slice(0, 80),
+      location: (location || district).slice(0, 160),
+      bloodGroup: alertType === 'blood' ? String(body.bloodGroup || 'O+').slice(0, 12) : undefined,
+      hospital: alertType === 'blood' && body.hospital ? String(body.hospital).trim().slice(0, 160) : undefined,
+      unitsNeeded: alertType === 'blood' ? Math.min(20, Math.max(1, Number(body.unitsNeeded) || 1)) : undefined,
+      urgency,
+      itemType: alertType !== 'blood' && body.itemType ? String(body.itemType).trim().slice(0, 80) : undefined,
+      rewardNote: alertType !== 'blood' && body.rewardNote ? String(body.rewardNote).trim().slice(0, 160) : undefined,
+      description: description.slice(0, 2000),
+      contactName: String(body.contactName || 'Community Member').trim().slice(0, 100),
+      contactPhone: (normalizeSriLankanPhone(contactPhone) || contactPhone).slice(0, 40),
+      status: 'active',
+      responsesCount: 0,
+      responses: [],
+      userId: String(body.userId || 'guest').slice(0, 128),
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    communityAlertsCache.unshift(created);
+    saveStoredCommunityAlerts(communityAlertsCache);
+    res.status(201).json(created);
+  });
+
+  app.post('/api/community-alerts/:id/responses', (req, res) => {
+    const idx = communityAlertsCache.findIndex((a) => a.id === req.params.id);
+    if (idx === -1) {
+      return res.status(404).json({ error: 'Community alert not found' });
+    }
+    const body = req.body || {};
+    const responderName = String(body.responderName || '').trim();
+    const responderPhone = String(body.responderPhone || '').trim();
+    const message = String(body.message || '').trim();
+    if (!responderName || !responderPhone || !message) {
+      return res.status(400).json({ error: 'Your name, phone, and message are required.' });
+    }
+
+    const newResponse: ServerCommunityAlertResponse = {
+      id: `resp_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      responderName: responderName.slice(0, 100),
+      responderPhone: (normalizeSriLankanPhone(responderPhone) || responderPhone).slice(0, 40),
+      message: message.slice(0, 1000),
+      createdAt: new Date().toISOString(),
+    };
+
+    const target = communityAlertsCache[idx];
+    const updated: ServerCommunityAlert = {
+      ...target,
+      responses: [newResponse, ...(target.responses || [])],
+      responsesCount: (target.responses?.length || 0) + 1,
+      updatedAt: new Date().toISOString(),
+    };
+    communityAlertsCache[idx] = updated;
+    saveStoredCommunityAlerts(communityAlertsCache);
+    res.status(201).json(updated);
+  });
+
+  app.patch('/api/community-alerts/:id/status', (req, res) => {
+    const idx = communityAlertsCache.findIndex((a) => a.id === req.params.id);
+    if (idx === -1) {
+      return res.status(404).json({ error: 'Community alert not found' });
+    }
+    const nextStatus = req.body?.status === 'resolved' ? 'resolved' : 'active';
+    const updated: ServerCommunityAlert = {
+      ...communityAlertsCache[idx],
+      status: nextStatus,
+      updatedAt: new Date().toISOString(),
+    };
+    communityAlertsCache[idx] = updated;
+    saveStoredCommunityAlerts(communityAlertsCache);
+    res.json(updated);
+  });
+
+  app.delete('/api/community-alerts/:id', (req, res) => {
+    const idx = communityAlertsCache.findIndex((a) => a.id === req.params.id);
+    if (idx === -1) {
+      return res.status(404).json({ error: 'Community alert not found' });
+    }
+    communityAlertsCache.splice(idx, 1);
+    saveStoredCommunityAlerts(communityAlertsCache);
+    res.json({ success: true });
+  });
 
   // Catch-all for undefined API routes
   app.all('/api/*', (req, res) => {

@@ -140,6 +140,7 @@ export type ViewTab =
   | 'hot_news'
   | 'donate'
   | 'buyer_requests'
+  | 'life_hub'
   | 'categories'
   | 'districts'
   | 'user_dashboard'
@@ -696,3 +697,77 @@ export interface SocietyHelpRequest {
   createdAt: string;
   updatedAt: string;
 }
+
+// -------------------------------------------------------------
+// Sri Lanka Daily Hub (Boardings, Trades, Jobs, Rates, Alerts, Catering)
+// -------------------------------------------------------------
+
+export type LifeHubSectionId =
+  | 'boardings'
+  | 'services'
+  | 'jobs'
+  | 'rates'
+  | 'alerts'
+  | 'catering';
+
+export type CommunityAlertType = 'blood' | 'lost' | 'found';
+export type CommunityAlertUrgency = 'critical' | 'urgent' | 'normal';
+export type CommunityAlertStatus = 'active' | 'resolved';
+
+export interface CommunityAlertResponse {
+  id: string;
+  responderName: string;
+  responderPhone: string;
+  message: string;
+  createdAt: string;
+}
+
+export interface CommunityAlert {
+  id: string;
+  alertType: CommunityAlertType;
+  title: string;
+  district: string;
+  location: string;
+  bloodGroup?: string;
+  hospital?: string;
+  unitsNeeded?: number;
+  urgency: CommunityAlertUrgency;
+  itemType?: string;
+  rewardNote?: string;
+  description: string;
+  contactName: string;
+  contactPhone: string;
+  status: CommunityAlertStatus;
+  responsesCount: number;
+  responses: CommunityAlertResponse[];
+  userId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SriLankaRateCurrency {
+  code: string;
+  name: string;
+  lkrPerUnit: number;
+  unitLabel: string;
+}
+
+export interface SriLankaRateRow {
+  id: string;
+  label: string;
+  sublabel: string;
+  priceLkr: number;
+  unit: string;
+  changeNote?: string;
+}
+
+export interface SriLankaDailyRatesPayload {
+  updatedAt: string;
+  fxLiveSynced: boolean;
+  fxSourceNote: string;
+  currencies: SriLankaRateCurrency[];
+  fuelAndGas: SriLankaRateRow[];
+  goldRates: SriLankaRateRow[];
+  produceRates: SriLankaRateRow[];
+}
+

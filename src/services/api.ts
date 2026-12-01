@@ -11,7 +11,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { db, OperationType, handleFirestoreError } from '../firebase';
-import { Listing, User, EventItem, HeroAd, HeroAdSettings, PromoSlide, PromoSlidesSettings, HotNewsResponse, ListingReview, ListingReport, SmsGatewayStatus, CustomDomainStatus, AdminConfig, TwoFactorChallenge, VideoReelItem, EStore, EStoreProduct, BuyerRequest, BuyerRequestOffer, BuyerRequestStatus, BuyerRequestUrgency, DonationCause, DonationCategory, DonationUrgency, DonationStatus, DonationPledge, DonationPledgeType, TravelBooking, TravelPackageCategory, TravelVehicleTier, TravelBookingStatus, TravelPricingConfig, SocietyHelpCategory, SocietyHelpUrgency, SocietyHelpStatus, SocietyReviewStatus, SocietyProofType, SocietyProofDocument, SocietyHelpOffer, SocietyHelpRequest } from '../types';
+import { Listing, User, EventItem, HeroAd, HeroAdSettings, PromoSlide, PromoSlidesSettings, HotNewsResponse, ListingReview, ListingReport, SmsGatewayStatus, CustomDomainStatus, AdminConfig, TwoFactorChallenge, VideoReelItem, EStore, EStoreProduct, BuyerRequest, BuyerRequestOffer, BuyerRequestStatus, BuyerRequestUrgency, DonationCause, DonationCategory, DonationUrgency, DonationStatus, DonationPledge, DonationPledgeType, TravelBooking, TravelPackageCategory, TravelVehicleTier, TravelBookingStatus, TravelPricingConfig, SocietyHelpCategory, SocietyHelpUrgency, SocietyHelpStatus, SocietyReviewStatus, SocietyProofType, SocietyProofDocument, SocietyHelpOffer, SocietyHelpRequest, CommunityAlert, SriLankaDailyRatesPayload } from '../types';
 import { DEFAULT_TRAVEL_CONFIG } from '../utils/travelPricing';
 
 const API_BASE = '/api';
@@ -5990,6 +5990,94 @@ For quick inquiries, call or send a message via WhatsApp!`;
         throw err;
       }
       // backend optional
+    }
+  },
+
+  async getSriLankaDailyRates(): Promise<SriLankaDailyRatesPayload> {
+    const res = await fetch(`${API_BASE}/sl-rates`);
+    if (!res.ok) {
+      throw new Error('Could not load daily Sri Lanka rates');
+    }
+    return await res.json();
+  },
+
+  async getCommunityAlerts(type?: string, district?: string): Promise<CommunityAlert[]> {
+    const params = new URLSearchParams();
+    if (type && type !== 'all') params.set('type', type);
+    if (district && district !== 'All Sri Lanka') params.set('district', district);
+    const qs = params.toString();
+    const res = await fetch(`${API_BASE}/community-alerts${qs ? `?${qs}` : ''}`);
+    if (!res.ok) {
+      throw new Error('Could not load community alerts');
+    }
+    return await res.json();
+  },
+
+  async createCommunityAlert(payload: {
+    alertType: 'blood' | 'lost' | 'found';
+    title: string;
+    district: string;
+    location: string;
+    bloodGroup?: string;
+    hospital?: string;
+    unitsNeeded?: number;
+    urgency: 'critical' | 'urgent' | 'normal';
+    itemType?: string;
+    rewardNote?: string;
+    description: string;
+    contactName: string;
+    contactPhone: string;
+    userId?: string;
+  }): Promise<CommunityAlert> {
+    const res = await fetch(`${API_BASE}/community-alerts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData?.error || 'Could not publish alert');
+    }
+    return await res.json();
+  },
+
+  async respondToCommunityAlert(
+    alertId: string,
+    payload: { responderName: string; responderPhone: string; message: string }
+  ): Promise<CommunityAlert> {
+    const res = await fetch(`${API_BASE}/community-alerts/${encodeURIComponent(alertId)}/responses`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData?.error || 'Could not submit response');
+    }
+    return await res.json();
+  },
+
+  async updateCommunityAlertStatus(
+    alertId: string,
+    status: 'active' | 'resolved'
+  ): Promise<CommunityAlert> {
+    const res = await fetch(`${API_BASE}/community-alerts/${encodeURIComponent(alertId)}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    if (!res.ok) {
+      throw new Error('Could not update alert status');
+    }
+    return await res.json();
+  },
+
+  async deleteCommunityAlert(alertId: string): Promise<void> {
+    const res = await fetch(`${API_BASE}/community-alerts/${encodeURIComponent(alertId)}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) {
+      throw new Error('Could not delete community alert');
     }
   },
 };

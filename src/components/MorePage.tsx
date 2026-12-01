@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { User, ViewTab } from '../types';
+import { User, ViewTab, LifeHubSectionId } from '../types';
 import {
   User as UserIcon,
   Shield,
@@ -21,14 +21,18 @@ import {
   Lock,
   Compass,
   ArrowLeft,
-  Sliders,
   Smartphone,
   Download,
   Sun,
-  Moon,
   Store,
   Mail,
   MessageSquarePlus,
+  BedDouble,
+  Wrench,
+  Briefcase,
+  TrendingUp,
+  Droplets,
+  CakeSlice,
 } from 'lucide-react';
 import { DeviceSettingsPanel } from './DeviceSettingsPanel';
 import { ThemeToggle } from './ThemeToggle';
@@ -49,6 +53,7 @@ interface MorePageProps {
   onLogoutUser: () => void;
   onLogoutAdmin: () => void;
   onBackToHome: () => void;
+  onOpenLifeHub?: (section?: LifeHubSectionId) => void;
   onToast?: (msg: string, type?: 'success' | 'info' | 'error') => void;
   onOpenPolicy?: (tab?: 'terms' | 'privacy' | 'cookies') => void;
 }
@@ -67,6 +72,7 @@ export const MorePage: React.FC<MorePageProps> = ({
   onLogoutUser,
   onLogoutAdmin,
   onBackToHome,
+  onOpenLifeHub,
   onToast,
   onOpenPolicy,
 }) => {
@@ -565,6 +571,84 @@ export const MorePage: React.FC<MorePageProps> = ({
               </div>
               <ChevronRight className="w-4 h-4 text-gray-400" />
             </button>
+
+            {/* Sri Lanka Everyday Hubs */}
+            {[
+              {
+                id: 'boardings' as LifeHubSectionId,
+                title: 'Boarding, Hostels & Roommates Finder',
+                desc: 'Campus zones, student hostels, annexes & verified shared rooms',
+                icon: BedDouble,
+                color: 'bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400',
+              },
+              {
+                id: 'services' as LifeHubSectionId,
+                title: 'Skilled Services & Trades Directory',
+                desc: 'Electricians, plumbers, AC techs, mechanics & tutors by district',
+                icon: Wrench,
+                color: 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400',
+              },
+              {
+                id: 'jobs' as LifeHubSectionId,
+                title: 'Sri Lanka & Foreign Jobs Board',
+                desc: 'Local, remote IT & verified overseas jobs with LKR salary ranges',
+                icon: Briefcase,
+                color: 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400',
+              },
+              {
+                id: 'rates' as LifeHubSectionId,
+                title: 'Daily Sri Lanka Rates (Fuel, Gold & FX)',
+                desc: '22K/24K Gold per Pavan, Fuel, LP Gas, LKR exchange & market staples',
+                icon: TrendingUp,
+                color: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400',
+              },
+              {
+                id: 'community' as LifeHubSectionId,
+                title: 'Lost & Found + Urgent Blood Donor Board',
+                desc: 'District alerts for missing IDs/pets & hospital blood requests',
+                icon: Droplets,
+                color: 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400',
+              },
+              {
+                id: 'bakers' as LifeHubSectionId,
+                title: 'Home Bakers, Catering & Event Vendors',
+                desc: 'Wedding caterers, cake makers, kavum/kokis, decor & sound rentals',
+                icon: CakeSlice,
+                color: 'bg-orange-50 dark:bg-orange-950/40 text-[#FF5A36]',
+              },
+            ].map((hub) => {
+              const Icon = hub.icon;
+              return (
+                <button
+                  key={hub.id}
+                  type="button"
+                  id={`more-menu-hub-${hub.id}`}
+                  onClick={() => {
+                    if (onOpenLifeHub) {
+                      onOpenLifeHub(hub.id);
+                    } else {
+                      onSelectTab('life_hub');
+                    }
+                  }}
+                  className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-gray-50/80 dark:hover:bg-[#1C1F2B] transition-colors group cursor-pointer"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center group-hover:scale-105 transition-transform ${hub.color}`}>
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-[#FF5A36] transition-colors">
+                        {hub.title}
+                      </p>
+                      <p className="text-xs text-gray-400 dark:text-gray-500">
+                        {hub.desc}
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-gray-400" />
+                </button>
+              );
+            })}
 
             {/* User Dashboard */}
             <button

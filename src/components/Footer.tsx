@@ -3,6 +3,7 @@ import { ShieldCheck, MapPin, PhoneCall, HelpCircle, Heart, Smartphone, Mail } f
 import { ThemeToggle } from './ThemeToggle';
 import { PolicyTab } from './LegalPoliciesModal';
 import { buildDistrictCategorySeoPath } from '../utils/seo';
+import { LifeHubSectionId, ViewTab } from '../types';
 import footerSriLankaBg from '../assets/images/footer_srilanka_light_bg_1795672460467.jpg';
 
 interface FooterProps {
@@ -11,7 +12,8 @@ interface FooterProps {
   onOpenPostAd: () => void;
   onOpenAdminLogin?: () => void;
   onOpenAppStore?: () => void;
-  onSelectTab?: (tab: 'marketplace' | 'estore' | 'huta_in' | 'categories' | 'districts' | 'hot_news' | 'donate' | 'buyer_requests') => void;
+  onSelectTab?: (tab: ViewTab) => void;
+  onOpenLifeHub?: (section: LifeHubSectionId) => void;
   currentTab?: string;
   onOpenPolicy?: (tab: PolicyTab) => void;
 }
@@ -23,6 +25,7 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenAdminLogin,
   onOpenAppStore,
   onSelectTab,
+  onOpenLifeHub,
   currentTab,
   onOpenPolicy,
 }) => {
@@ -274,6 +277,37 @@ export const Footer: React.FC<FooterProps> = ({
                       <span>Donate Sri Lanka · Hospitals & Aid</span>
                     </button>
                   </li>
+                  {onOpenLifeHub && (
+                    <>
+                      <li>
+                        <button
+                          type="button"
+                          onClick={() => onOpenLifeHub('rates')}
+                          className="hover:text-[#FF5A36] transition-colors font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <span>Daily SL Rates (Fuel, Gold & FX)</span>
+                        </button>
+                      </li>
+                      <li>
+                        <button
+                          type="button"
+                          onClick={() => onOpenLifeHub('community')}
+                          className="hover:text-rose-500 transition-colors font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <span>Lost &amp; Found · Urgent Blood Board</span>
+                        </button>
+                      </li>
+                      <li>
+                        <button
+                          type="button"
+                          onClick={() => onOpenLifeHub('boardings')}
+                          className="hover:text-[#FF5A36] transition-colors font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <span>Boardings, Jobs &amp; Services Hub</span>
+                        </button>
+                      </li>
+                    </>
+                  )}
                 </>
               )}
               <li>
