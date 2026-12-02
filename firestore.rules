@@ -226,8 +226,45 @@ service cloud.firestore {
              (!('proofVerifiedNote' in data) || (data.proofVerifiedNote is string && data.proofVerifiedNote.size() <= 500)) &&
              (!('images' in data) || (data.images is list && data.images.size() <= 6)) &&
              (!('proofs' in data) || (data.proofs is list && data.proofs.size() <= 6)) &&
-             (!('offers' in data) || (data.offers is list && data.offers.size() <= 200)) &&
-             (!('offersCount' in data) || (data.offersCount is number && data.offersCount >= 0)) &&
+              (!('offers' in data) || (data.offers is list && data.offers.size() <= 200)) &&
+              (!('offersCount' in data) || (data.offersCount is number && data.offersCount >= 0)) &&
+              (!('userId' in data) || (data.userId is string && data.userId.size() <= 128)) &&
+              data.createdAt is string && data.createdAt.size() <= 64 &&
+              (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    function isValidTravelVendor(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+             data.vendorRef is string && data.vendorRef.size() > 0 && data.vendorRef.size() <= 40 &&
+             data.businessName is string && data.businessName.size() > 0 && data.businessName.size() <= 160 &&
+             data.contactPerson is string && data.contactPerson.size() > 0 && data.contactPerson.size() <= 120 &&
+             data.phone is string && data.phone.size() > 0 && data.phone.size() <= 50 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
+             (!('websiteOrSocial' in data) || (data.websiteOrSocial is string && data.websiteOrSocial.size() <= 400)) &&
+             data.sectorCategory in ['Tour Packages', 'Safaris & Wildlife', 'Transfers & Chauffeurs', 'Boutique Stays'] &&
+             (!('sectorSpecialty' in data) || (data.sectorSpecialty is string && data.sectorSpecialty.size() <= 120)) &&
+             data.districtsServed is string && data.districtsServed.size() > 0 && data.districtsServed.size() <= 160 &&
+             (!('sltdaLicense' in data) || (data.sltdaLicense is string && data.sltdaLicense.size() <= 80)) &&
+             data.isVerifiedSltda is bool &&
+             (!('yearsExperience' in data) || (data.yearsExperience is number && data.yearsExperience >= 0 && data.yearsExperience <= 100)) &&
+             (!('languages' in data) || (data.languages is list && data.languages.size() <= 10)) &&
+             data.packageTitle is string && data.packageTitle.size() > 0 && data.packageTitle.size() <= 200 &&
+             (!('shortTitle' in data) || (data.shortTitle is string && data.shortTitle.size() <= 80)) &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 3000)) &&
+             (!('highlights' in data) || (data.highlights is list && data.highlights.size() <= 6)) &&
+             (!('includes' in data) || (data.includes is string && data.includes.size() <= 600)) &&
+             data.defaultDays is number && data.defaultDays >= 1 && data.defaultDays <= 30 &&
+             data.basePriceLkr is number && data.basePriceLkr >= 0 &&
+             (!('dailyAddonLkr' in data) || (data.dailyAddonLkr is number && data.dailyAddonLkr >= 0)) &&
+             data.defaultVehicle in ['Private Sedan', 'Luxury KDH Van', '4x4 Safari Jeep', 'VIP Coach'] &&
+             (!('image' in data) || (data.image is string && data.image.size() <= 1000)) &&
+             (!('galleryImages' in data) || (data.galleryImages is list && data.galleryImages.size() <= 5)) &&
+             data.reviewStatus in ['pending_review', 'approved', 'rejected'] &&
+             (!('updatedAfterReview' in data) || data.updatedAfterReview is bool) &&
+             (!('adminReviewNote' in data) || (data.adminReviewNote is string && data.adminReviewNote.size() <= 1000)) &&
+             (!('reviewedAt' in data) || (data.reviewedAt is string && data.reviewedAt.size() <= 64)) &&
+             (!('publishedPackageId' in data) || (data.publishedPackageId is string && data.publishedPackageId.size() <= 128)) &&
+             data.isActive is bool &&
              (!('userId' in data) || (data.userId is string && data.userId.size() <= 128)) &&
              data.createdAt is string && data.createdAt.size() <= 64 &&
              (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
@@ -452,6 +489,18 @@ service cloud.firestore {
         incoming().id == existing().id &&
         incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(requestId);
+    }
+
+    // Sri Lanka Tourist Vendor Applications & Verified Travel Providers
+    match /travel_vendors/{vendorId} {
+      allow get, list: if true;
+      allow create: if isValidId(vendorId) && isValidTravelVendor(incoming());
+      allow update: if isValidId(vendorId) &&
+        isValidTravelVendor(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().vendorRef == existing().vendorRef &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(vendorId);
     }
   }
 }

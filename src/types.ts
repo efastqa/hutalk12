@@ -556,6 +556,8 @@ export interface TravelBooking {
   travelerPhone: string;
   travelerEmail?: string;
   specialRequests?: string;
+  vendorId?: string;
+  vendorName?: string;
   baseAmountLkr?: number;
   adminAdjustmentLkr?: number;
   adminAdjustmentNote?: string;
@@ -590,6 +592,9 @@ export interface TravelPackageConfig {
   highlights: string[];
   includes: string;
   isActive: boolean;
+  vendorId?: string;
+  vendorName?: string;
+  sltdaVerified?: boolean;
 }
 
 export interface TravelVehicleTierConfig {
@@ -616,6 +621,54 @@ export interface TravelPricingConfig {
   customTripBaseLkr: number;
   customTripDailyLkr: number;
   usdExchangeRateLkr?: number;
+  updatedAt: string;
+}
+
+export type TravelVendorReviewStatus = 'pending_review' | 'approved' | 'rejected';
+
+export type TravelVendorSpecialty =
+  | 'Tour Operator & DMC'
+  | '4x4 Wildlife Safari Jeep'
+  | 'Tourist Chauffeur & Fleet'
+  | 'Boutique Hotel / Villa / Stay'
+  | 'Adventure & Water Sports'
+  | 'Ayurveda & Wellness Retreat'
+  | 'Licensed National / Chauffeur Guide';
+
+export interface TravelVendor {
+  id: string;
+  vendorRef: string;
+  businessName: string;
+  contactPerson: string;
+  phone: string;
+  email?: string;
+  websiteOrSocial?: string;
+  sectorCategory: TravelPackageCategory;
+  sectorSpecialty: TravelVendorSpecialty;
+  districtsServed: string;
+  sltdaLicense?: string;
+  isVerifiedSltda: boolean;
+  yearsExperience?: number;
+  languages: string[];
+  packageTitle: string;
+  shortTitle: string;
+  description: string;
+  highlights: string[];
+  includes: string;
+  defaultDays: number;
+  basePriceLkr: number;
+  dailyAddonLkr: number;
+  defaultVehicle: TravelVehicleTier;
+  image: string;
+  galleryImages: string[];
+  reviewStatus: TravelVendorReviewStatus;
+  updatedAfterReview?: boolean;
+  adminReviewNote?: string;
+  reviewedAt?: string;
+  publishedPackageId?: string;
+  isActive: boolean;
+  userId: string;
+  createdAt: string;
   updatedAt: string;
 }
 

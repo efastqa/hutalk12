@@ -11,7 +11,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { db, OperationType, handleFirestoreError } from '../firebase';
-import { Listing, User, EventItem, HeroAd, HeroAdSettings, PromoSlide, PromoSlidesSettings, HotNewsResponse, ListingReview, ListingReport, SmsGatewayStatus, CustomDomainStatus, AdminConfig, TwoFactorChallenge, VideoReelItem, EStore, EStoreProduct, BuyerRequest, BuyerRequestOffer, BuyerRequestStatus, BuyerRequestUrgency, DonationCause, DonationCategory, DonationUrgency, DonationStatus, DonationPledge, DonationPledgeType, TravelBooking, TravelPackageCategory, TravelVehicleTier, TravelBookingStatus, TravelPricingConfig, SocietyHelpCategory, SocietyHelpUrgency, SocietyHelpStatus, SocietyReviewStatus, SocietyProofType, SocietyProofDocument, SocietyHelpOffer, SocietyHelpRequest, CommunityAlert, SriLankaDailyRatesPayload } from '../types';
+import { Listing, User, EventItem, HeroAd, HeroAdSettings, PromoSlide, PromoSlidesSettings, HotNewsResponse, ListingReview, ListingReport, SmsGatewayStatus, CustomDomainStatus, AdminConfig, TwoFactorChallenge, VideoReelItem, EStore, EStoreProduct, BuyerRequest, BuyerRequestOffer, BuyerRequestStatus, BuyerRequestUrgency, DonationCause, DonationCategory, DonationUrgency, DonationStatus, DonationPledge, DonationPledgeType, TravelBooking, TravelPackageCategory, TravelPackageConfig, TravelVehicleTier, TravelBookingStatus, TravelPricingConfig, TravelVendor, TravelVendorReviewStatus, TravelVendorSpecialty, SocietyHelpCategory, SocietyHelpUrgency, SocietyHelpStatus, SocietyReviewStatus, SocietyProofType, SocietyProofDocument, SocietyHelpOffer, SocietyHelpRequest, CommunityAlert, SriLankaDailyRatesPayload } from '../types';
 import { DEFAULT_TRAVEL_CONFIG } from '../utils/travelPricing';
 
 const API_BASE = '/api';
@@ -4963,6 +4963,8 @@ For quick inquiries, call or send a message via WhatsApp!`;
   async createTravelBooking(input: {
     packageId: string;
     packageTitle: string;
+    vendorId?: string;
+    vendorName?: string;
     category: TravelPackageCategory;
     destination: string;
     startDate: string;
@@ -4992,6 +4994,8 @@ For quick inquiries, call or send a message via WhatsApp!`;
       bookingRef,
       packageId: String(input.packageId || 'custom_sl_trip').trim().slice(0, 128),
       packageTitle: String(input.packageTitle || '').trim().slice(0, 200),
+      vendorId: input.vendorId ? String(input.vendorId).trim().slice(0, 128) : undefined,
+      vendorName: input.vendorName ? String(input.vendorName).trim().slice(0, 160) : undefined,
       category: input.category || 'Tour Packages',
       destination: String(input.destination || 'Sri Lanka').trim().slice(0, 120),
       startDate: String(input.startDate || now.slice(0, 10)).trim().slice(0, 32),
@@ -5151,6 +5155,543 @@ For quick inquiries, call or send a message via WhatsApp!`;
       });
     } catch {
       // backend optional
+    }
+  },
+
+  // -------------------------------------------------------------
+  // Sri Lanka Tourist Vendors & Shareable Partner Link System
+  // -------------------------------------------------------------
+
+  getGuestTravelVendorRefs(): Array<{ id: string; vendorRef: string; phone: string; businessName: string }> {
+    try {
+      const raw = localStorage.getItem('huta_guest_travel_vendors');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  },
+
+  saveGuestTravelVendorRef(vendor: TravelVendor): void {
+    try {
+      const list = this.getGuestTravelVendorRefs().filter(
+        (item) => item.id !== vendor.id && item.vendorRef !== vendor.vendorRef
+      );
+      list.unshift({
+        id: vendor.id,
+        vendorRef: vendor.vendorRef,
+        phone: vendor.phone,
+        businessName: vendor.businessName,
+      });
+      localStorage.setItem('huta_guest_travel_vendors', JSON.stringify(list.slice(0, 20)));
+    } catch {
+      // ignore
+    }
+  },
+
+  async getPublicTravelVendors(): Promise<TravelVendor[]> {
+    const map = new Map<string, TravelVendor>();
+
+    if (!isFirestoreQuotaActive()) {
+      try {
+        const snap = await getDocs(
+          query(collection(db, 'travel_vendors'), where('reviewStatus', '==', 'approved'))
+        );
+        snap.forEach((docSnap) => {
+          const item = docSnap.data() as TravelVendor;
+          if (item && item.isActive !== false) {
+            map.set(item.id || docSnap.id, {
+              ...item,
+              id: item.id || docSnap.id,
+              highlights: Array.isArray(item.highlights) ? item.highlights : [],
+              languages: Array.isArray(item.languages) ? item.languages : ['English'],
+              galleryImages: Array.isArray(item.galleryImages) ? item.galleryImages : [],
+            });
+          }
+        });
+      } catch (err) {
+        recordFirestoreError(err);
+      }
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/travel-vendors`, { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          for (const item of data) {
+            if (item && item.id && item.reviewStatus === 'approved' && item.isActive !== false) {
+              const existing = map.get(item.id);
+              const useServer =
+                !existing ||
+                new Date(item.updatedAt || 0).getTime() >= new Date(existing.updatedAt || 0).getTime();
+              if (useServer) {
+                map.set(item.id, item);
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      // backend optional
+    }
+
+    return Array.from(map.values()).sort(
+      (a, b) => new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime()
+    );
+  },
+
+  async getAdminTravelVendors(): Promise<TravelVendor[]> {
+    if (!api.isAdmin()) {
+      throw new Error('Restricted: Only Administrators can view all travel vendor applications.');
+    }
+    const map = new Map<string, TravelVendor>();
+
+    if (!isFirestoreQuotaActive()) {
+      try {
+        const snap = await getDocs(collection(db, 'travel_vendors'));
+        snap.forEach((docSnap) => {
+          const item = docSnap.data() as TravelVendor;
+          map.set(item.id || docSnap.id, {
+            ...item,
+            id: item.id || docSnap.id,
+            highlights: Array.isArray(item.highlights) ? item.highlights : [],
+            languages: Array.isArray(item.languages) ? item.languages : ['English'],
+            galleryImages: Array.isArray(item.galleryImages) ? item.galleryImages : [],
+          });
+        });
+      } catch (err) {
+        recordFirestoreError(err);
+      }
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/travel-vendors?scope=admin`, {
+        headers: { 'x-admin-role': 'admin' },
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          for (const item of data) {
+            if (item && item.id) {
+              const existing = map.get(item.id);
+              const useServer =
+                !existing ||
+                new Date(item.updatedAt || 0).getTime() >= new Date(existing.updatedAt || 0).getTime();
+              if (useServer) {
+                map.set(item.id, item);
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      // backend optional
+    }
+
+    return Array.from(map.values()).sort((a, b) => {
+      const aRank = a.reviewStatus === 'pending_review' ? 0 : a.reviewStatus === 'approved' ? 1 : 2;
+      const bRank = b.reviewStatus === 'pending_review' ? 0 : b.reviewStatus === 'approved' ? 1 : 2;
+      if (aRank !== bRank) return aRank - bRank;
+      return new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime();
+    });
+  },
+
+  async lookupTravelVendorByRef(vendorRef: string, phone: string): Promise<TravelVendor | null> {
+    const cleanRef = String(vendorRef || '').trim().toUpperCase();
+    const cleanPhoneDigits = (normalizeSriLankanPhone(phone) || phone).replace(/[^0-9]/g, '').slice(-9);
+    if (!cleanRef || !cleanPhoneDigits) return null;
+
+    try {
+      const res = await fetch(
+        `${API_BASE}/travel-vendors/lookup?ref=${encodeURIComponent(cleanRef)}&phone=${encodeURIComponent(phone)}`,
+        { cache: 'no-store' }
+      );
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch {
+      // fallback to Firestore lookup
+    }
+
+    if (!isFirestoreQuotaActive()) {
+      try {
+        const snap = await getDocs(
+          query(collection(db, 'travel_vendors'), where('vendorRef', '==', cleanRef))
+        );
+        for (const docSnap of snap.docs) {
+          const item = docSnap.data() as TravelVendor;
+          const vLast9 = (normalizeSriLankanPhone(item.phone) || item.phone).replace(/[^0-9]/g, '').slice(-9);
+          if (vLast9 && vLast9 === cleanPhoneDigits) {
+            return { ...item, id: item.id || docSnap.id };
+          }
+        }
+      } catch (err) {
+        recordFirestoreError(err);
+      }
+    }
+
+    return null;
+  },
+
+  async submitTravelVendorApplication(input: {
+    businessName: string;
+    contactPerson: string;
+    phone: string;
+    email?: string;
+    websiteOrSocial?: string;
+    sectorCategory: TravelPackageCategory;
+    sectorSpecialty: TravelVendorSpecialty;
+    districtsServed: string;
+    sltdaLicense?: string;
+    yearsExperience?: number;
+    languages: string[];
+    packageTitle: string;
+    shortTitle?: string;
+    description: string;
+    highlights: string[];
+    includes: string;
+    defaultDays: number;
+    basePriceLkr: number;
+    dailyAddonLkr: number;
+    defaultVehicle: TravelVehicleTier;
+    image: string;
+    galleryImages?: string[];
+  }): Promise<TravelVendor> {
+    const uploadIfDataUrl = async (img: string, idx: number): Promise<string> => {
+      if (img && img.startsWith('data:image/')) {
+        try {
+          const uploaded = await this.uploadImage(img, `vendor-${Date.now()}-${idx}.jpg`);
+          if (uploaded?.url) return uploaded.url;
+        } catch {
+          // keep original if upload fails
+        }
+      }
+      return img;
+    };
+
+    const resolvedCover = await uploadIfDataUrl(input.image || 'heritageSigiriya', 0);
+    const resolvedGallery: string[] = [];
+    for (let i = 0; i < Math.min(6, (input.galleryImages || []).length); i++) {
+      const u = await uploadIfDataUrl(input.galleryImages![i], i + 1);
+      if (u && !u.startsWith('data:')) resolvedGallery.push(u);
+    }
+
+    const id = `tvn_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const vendorRef = `HUTA-TVN-${Math.floor(10000 + Math.random() * 90000)}`;
+    const now = new Date().toISOString();
+    const normalizedPhone = normalizeSriLankanPhone(input.phone) || String(input.phone || '').trim();
+
+    const vendor: TravelVendor = {
+      id,
+      vendorRef,
+      businessName: String(input.businessName || '').trim().slice(0, 160),
+      contactPerson: String(input.contactPerson || '').trim().slice(0, 120),
+      phone: normalizedPhone.slice(0, 50),
+      email: input.email ? String(input.email).trim().slice(0, 150) : undefined,
+      websiteOrSocial: input.websiteOrSocial ? String(input.websiteOrSocial).trim().slice(0, 260) : undefined,
+      sectorCategory: input.sectorCategory || 'Tour Packages',
+      sectorSpecialty: input.sectorSpecialty || 'Tour Operator & DMC',
+      districtsServed: String(input.districtsServed || 'All Island').trim().slice(0, 160),
+      sltdaLicense: input.sltdaLicense ? String(input.sltdaLicense).trim().slice(0, 80) : undefined,
+      isVerifiedSltda: false,
+      yearsExperience:
+        input.yearsExperience !== undefined && !isNaN(Number(input.yearsExperience))
+          ? Math.min(80, Math.max(0, Number(input.yearsExperience)))
+          : undefined,
+      languages: (Array.isArray(input.languages) && input.languages.length > 0 ? input.languages : ['English']).slice(0, 8),
+      packageTitle: String(input.packageTitle || '').trim().slice(0, 200),
+      shortTitle: String(input.shortTitle || input.packageTitle || '').trim().slice(0, 60),
+      description: String(input.description || '').trim().slice(0, 3000),
+      highlights: (Array.isArray(input.highlights) && input.highlights.length > 0 ? input.highlights : ['Direct Partner Service']).slice(0, 6),
+      includes: String(input.includes || 'Dedicated Sri Lanka travel service').trim().slice(0, 600),
+      defaultDays: Math.min(30, Math.max(1, Number(input.defaultDays) || 1)),
+      basePriceLkr: Math.max(0, Number(input.basePriceLkr) || 0),
+      dailyAddonLkr: Math.max(0, Number(input.dailyAddonLkr) || 0),
+      defaultVehicle: input.defaultVehicle || 'Luxury KDH Van',
+      image: resolvedCover.startsWith('data:') ? 'heritageSigiriya' : resolvedCover,
+      galleryImages: resolvedGallery,
+      reviewStatus: 'pending_review',
+      updatedAfterReview: false,
+      isActive: false,
+      userId: api.getCurrentUser()?.id || 'guest',
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const clean = sanitizeForFirestore(vendor) as TravelVendor;
+
+    if (!isFirestoreQuotaActive()) {
+      try {
+        await setDoc(doc(db, 'travel_vendors', id), clean);
+      } catch (err) {
+        if (!recordFirestoreError(err)) {
+          handleFirestoreError(err, OperationType.CREATE, `travel_vendors/${id}`);
+        }
+      }
+    }
+
+    let savedVendor: TravelVendor = clean;
+    try {
+      const res = await fetch(`${API_BASE}/travel-vendors`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(clean),
+      });
+      if (res.ok) {
+        savedVendor = await res.json();
+      }
+    } catch {
+      // backend optional
+    }
+
+    this.saveGuestTravelVendorRef(savedVendor);
+    return savedVendor;
+  },
+
+  async updateTravelVendorAsVendor(
+    vendor: TravelVendor,
+    updates: Partial<TravelVendor>,
+    verifyPhone?: string
+  ): Promise<TravelVendor> {
+    const uploadIfDataUrl = async (img: string, idx: number): Promise<string> => {
+      if (img && img.startsWith('data:image/')) {
+        try {
+          const uploaded = await this.uploadImage(img, `vendor-upd-${Date.now()}-${idx}.jpg`);
+          if (uploaded?.url) return uploaded.url;
+        } catch {
+          // keep original
+        }
+      }
+      return img;
+    };
+
+    const nextImage = updates.image ? await uploadIfDataUrl(updates.image, 0) : vendor.image;
+    const nextGallery = updates.galleryImages
+      ? (
+          await Promise.all(
+            updates.galleryImages.slice(0, 6).map((g, i) => uploadIfDataUrl(g, i + 1))
+          )
+        ).filter((g) => Boolean(g) && !g.startsWith('data:'))
+      : vendor.galleryImages;
+
+    const now = new Date().toISOString();
+    const shouldReReview = vendor.reviewStatus !== 'pending_review';
+    const nextVendor: TravelVendor = {
+      ...vendor,
+      ...updates,
+      id: vendor.id,
+      vendorRef: vendor.vendorRef,
+      createdAt: vendor.createdAt,
+      image: nextImage.startsWith('data:') ? vendor.image : nextImage,
+      galleryImages: nextGallery,
+      phone: updates.phone
+        ? (normalizeSriLankanPhone(updates.phone) || updates.phone).slice(0, 50)
+        : vendor.phone,
+      reviewStatus: shouldReReview ? 'pending_review' : vendor.reviewStatus,
+      updatedAfterReview: shouldReReview ? true : vendor.updatedAfterReview,
+      isActive: shouldReReview ? false : vendor.isActive,
+      updatedAt: now,
+    };
+
+    const clean = sanitizeForFirestore(nextVendor) as TravelVendor;
+
+    if (!isFirestoreQuotaActive()) {
+      try {
+        await setDoc(doc(db, 'travel_vendors', vendor.id), clean, { merge: true });
+      } catch (err) {
+        if (!recordFirestoreError(err)) {
+          handleFirestoreError(err, OperationType.UPDATE, `travel_vendors/${vendor.id}`);
+        }
+      }
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/travel-vendors/${vendor.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...clean,
+          verifyPhone: verifyPhone || vendor.phone,
+          userId: api.getCurrentUser()?.id || vendor.userId,
+        }),
+      });
+      if (res.ok) {
+        const saved = await res.json();
+        this.saveGuestTravelVendorRef(saved);
+        return saved;
+      }
+    } catch {
+      // backend optional
+    }
+
+    this.saveGuestTravelVendorRef(clean);
+    return clean;
+  },
+
+  async adminReviewUpdateTravelVendor(
+    vendor: TravelVendor,
+    updates: Partial<TravelVendor> & {
+      reviewStatus?: TravelVendorReviewStatus;
+      isVerifiedSltda?: boolean;
+      isActive?: boolean;
+      adminReviewNote?: string;
+    },
+    syncToPackages = true
+  ): Promise<TravelVendor> {
+    if (!api.isAdmin()) {
+      throw new Error('Restricted: Only Administrators can review or publish travel vendors.');
+    }
+    const now = new Date().toISOString();
+    const nextReviewStatus = updates.reviewStatus || vendor.reviewStatus;
+    const nextIsActive =
+      updates.isActive !== undefined
+        ? updates.isActive
+        : nextReviewStatus === 'approved'
+        ? true
+        : nextReviewStatus === 'rejected'
+        ? false
+        : vendor.isActive;
+    const nextPkgId =
+      nextReviewStatus === 'approved' && nextIsActive
+        ? vendor.publishedPackageId || `pkg_vendor_${vendor.id}`
+        : vendor.publishedPackageId;
+
+    const updated: TravelVendor = {
+      ...vendor,
+      ...updates,
+      id: vendor.id,
+      vendorRef: vendor.vendorRef,
+      createdAt: vendor.createdAt,
+      reviewStatus: nextReviewStatus,
+      isActive: nextIsActive,
+      publishedPackageId: nextPkgId,
+      reviewedAt: updates.reviewStatus ? now : vendor.reviewedAt,
+      updatedAfterReview: updates.reviewStatus ? false : vendor.updatedAfterReview,
+      updatedAt: now,
+    };
+
+    const clean = sanitizeForFirestore(updated) as TravelVendor;
+
+    if (!isFirestoreQuotaActive()) {
+      try {
+        await setDoc(doc(db, 'travel_vendors', vendor.id), clean, { merge: true });
+      } catch (err) {
+        if (!recordFirestoreError(err)) {
+          handleFirestoreError(err, OperationType.UPDATE, `travel_vendors/${vendor.id}`);
+        }
+      }
+    }
+
+    let resultVendor = clean;
+    try {
+      const res = await fetch(`${API_BASE}/travel-vendors/${vendor.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-role': 'admin',
+        },
+        body: JSON.stringify({ ...clean, syncToPackages }),
+      });
+      if (res.ok) {
+        resultVendor = await res.json();
+      }
+    } catch {
+      // backend optional
+    }
+
+    // Mirror package sync to Firestore travel_config when running client-side admin save
+    if (syncToPackages) {
+      try {
+        const cfg = await this.getTravelConfig();
+        if (resultVendor.reviewStatus === 'approved' && resultVendor.isActive) {
+          const destCity = (resultVendor.districtsServed || 'Sri Lanka').split(',')[0]?.trim() || 'Sri Lanka';
+          const pkgEntry: TravelPackageConfig = {
+            id: resultVendor.publishedPackageId || `pkg_vendor_${resultVendor.id}`,
+            title: resultVendor.packageTitle,
+            shortTitle: resultVendor.shortTitle || resultVendor.packageTitle.slice(0, 34),
+            category: resultVendor.sectorCategory,
+            destination: destCity,
+            defaultDays: Math.max(1, resultVendor.defaultDays || 1),
+            basePriceLkr: Math.max(0, resultVendor.basePriceLkr || 0),
+            dailyAddonLkr: Math.max(0, resultVendor.dailyAddonLkr || 0),
+            extraAdultPct: 16,
+            childPct: 8,
+            rating: 4.9,
+            reviewCount: 1,
+            defaultVehicle: resultVendor.defaultVehicle || 'Luxury KDH Van',
+            image: resultVendor.image || 'heritageSigiriya',
+            badge: resultVendor.isVerifiedSltda ? 'SLTDA Verified Partner' : 'Partner Provider',
+            highlights: (resultVendor.highlights || []).slice(0, 4),
+            includes: resultVendor.includes || resultVendor.description.slice(0, 220),
+            isActive: true,
+            vendorId: resultVendor.id,
+            vendorName: resultVendor.businessName,
+            sltdaVerified: resultVendor.isVerifiedSltda,
+          };
+          const exists = cfg.packages.some((p) => p.id === pkgEntry.id || p.vendorId === resultVendor.id);
+          const nextPkgs = exists
+            ? cfg.packages.map((p) => (p.id === pkgEntry.id || p.vendorId === resultVendor.id ? { ...p, ...pkgEntry } : p))
+            : [pkgEntry, ...cfg.packages];
+          await this.saveTravelConfig({ ...cfg, packages: nextPkgs.slice(0, 60) });
+        } else if (resultVendor.publishedPackageId) {
+          const hasPkg = cfg.packages.some(
+            (p) => p.id === resultVendor.publishedPackageId || p.vendorId === resultVendor.id
+          );
+          if (hasPkg) {
+            await this.saveTravelConfig({
+              ...cfg,
+              packages: cfg.packages.map((p) =>
+                p.id === resultVendor.publishedPackageId || p.vendorId === resultVendor.id
+                  ? { ...p, isActive: false }
+                  : p
+              ),
+            });
+          }
+        }
+      } catch {
+        // non-fatal
+      }
+    }
+
+    return resultVendor;
+  },
+
+  async adminDeleteTravelVendor(vendorId: string): Promise<void> {
+    if (!api.isAdmin()) {
+      throw new Error('Restricted: Only Administrators can delete travel vendors.');
+    }
+    if (!isFirestoreQuotaActive()) {
+      try {
+        await deleteDoc(doc(db, 'travel_vendors', vendorId));
+      } catch (err) {
+        if (!recordFirestoreError(err)) {
+          handleFirestoreError(err, OperationType.DELETE, `travel_vendors/${vendorId}`);
+        }
+      }
+    }
+
+    try {
+      await fetch(`${API_BASE}/admin/travel-vendors/${vendorId}`, {
+        method: 'DELETE',
+        headers: { 'x-admin-role': 'admin' },
+      });
+    } catch {
+      // backend optional
+    }
+
+    try {
+      const cfg = await this.getTravelConfig();
+      const hasPkg = cfg.packages.some((p) => p.vendorId === vendorId || p.id === `pkg_vendor_${vendorId}`);
+      if (hasPkg) {
+        await this.saveTravelConfig({
+          ...cfg,
+          packages: cfg.packages.filter((p) => p.vendorId !== vendorId && p.id !== `pkg_vendor_${vendorId}`),
+        });
+      }
+    } catch {
+      // ignore
     }
   },
 

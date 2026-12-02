@@ -460,6 +460,8 @@ interface TravelBooking {
   bookingRef: string;
   packageId: string;
   packageTitle: string;
+  vendorId?: string;
+  vendorName?: string;
   category: 'Tour Packages' | 'Safaris & Wildlife' | 'Transfers & Chauffeurs' | 'Boutique Stays';
   destination: string;
   startDate: string;
@@ -507,6 +509,57 @@ interface TravelPackageConfig {
   highlights: string[];
   includes: string;
   isActive: boolean;
+  vendorId?: string;
+  vendorName?: string;
+  sltdaVerified?: boolean;
+}
+
+type TravelVendorReviewStatus = 'pending_review' | 'approved' | 'rejected';
+
+type TravelVendorSpecialty =
+  | 'Tour Operator & DMC'
+  | '4x4 Wildlife Safari Jeep'
+  | 'Tourist Chauffeur & Fleet'
+  | 'Boutique Hotel / Villa / Stay'
+  | 'Adventure & Water Sports'
+  | 'Ayurveda & Wellness Retreat'
+  | 'Licensed National / Chauffeur Guide';
+
+interface TravelVendor {
+  id: string;
+  vendorRef: string;
+  businessName: string;
+  contactPerson: string;
+  phone: string;
+  email?: string;
+  websiteOrSocial?: string;
+  sectorCategory: 'Tour Packages' | 'Safaris & Wildlife' | 'Transfers & Chauffeurs' | 'Boutique Stays';
+  sectorSpecialty: TravelVendorSpecialty;
+  districtsServed: string;
+  sltdaLicense?: string;
+  isVerifiedSltda: boolean;
+  yearsExperience?: number;
+  languages: string[];
+  packageTitle: string;
+  shortTitle: string;
+  description: string;
+  highlights: string[];
+  includes: string;
+  defaultDays: number;
+  basePriceLkr: number;
+  dailyAddonLkr: number;
+  defaultVehicle: 'Private Sedan' | 'Luxury KDH Van' | '4x4 Safari Jeep' | 'VIP Coach';
+  image: string;
+  galleryImages: string[];
+  reviewStatus: TravelVendorReviewStatus;
+  updatedAfterReview?: boolean;
+  adminReviewNote?: string;
+  reviewedAt?: string;
+  publishedPackageId?: string;
+  isActive: boolean;
+  userId: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 interface TravelVehicleTierConfig {
@@ -566,6 +619,7 @@ const DONATIONS_FILE = path.join(DATA_DIR, 'donations.json');
 const SOCIETY_REQUESTS_FILE = path.join(DATA_DIR, 'society-requests.json');
 const TRAVEL_BOOKINGS_FILE = path.join(DATA_DIR, 'travel-bookings.json');
 const TRAVEL_CONFIG_FILE = path.join(DATA_DIR, 'travel-config.json');
+const TRAVEL_VENDORS_FILE = path.join(DATA_DIR, 'travel-vendors.json');
 const COMMUNITY_ALERTS_FILE = path.join(DATA_DIR, 'community-alerts.json');
 
 interface AdminConfig {
@@ -1125,6 +1179,170 @@ function saveStoredTravelConfig(cfg: TravelPricingConfig) {
   } catch (err) {
     console.error('Error saving travel config file', err);
   }
+}
+
+function persistTravelVendorToFirestore(vendor: TravelVendor) {
+  if (!firestoreDb) return;
+  const clean = sanitizeForFirestoreServer(vendor);
+  setDoc(doc(firestoreDb, 'travel_vendors', vendor.id), clean, { merge: true }).catch((err) => {
+    console.warn('[Firestore] persist travel vendor error:', err);
+  });
+}
+
+function deleteTravelVendorFromFirestore(id: string) {
+  if (!firestoreDb) return;
+  deleteDoc(doc(firestoreDb, 'travel_vendors', id)).catch((err) => {
+    console.warn('[Firestore] delete travel vendor error:', err);
+  });
+}
+
+function normalizeTravelVendorItem(raw: any): TravelVendor {
+  const allowedCategories = [
+    'Tour Packages',
+    'Safaris & Wildlife',
+    'Transfers & Chauffeurs',
+    'Boutique Stays',
+  ] as const;
+  const sectorCategory = allowedCategories.includes(raw?.sectorCategory)
+    ? raw.sectorCategory
+    : 'Tour Packages';
+
+  const allowedSpecialties = [
+    'Tour Operator & DMC',
+    '4x4 Wildlife Safari Jeep',
+    'Tourist Chauffeur & Fleet',
+    'Boutique Hotel / Villa / Stay',
+    'Adventure & Water Sports',
+    'Ayurveda & Wellness Retreat',
+    'Licensed National / Chauffeur Guide',
+  ] as const;
+  const sectorSpecialty = allowedSpecialties.includes(raw?.sectorSpecialty)
+    ? raw.sectorSpecialty
+    : 'Tour Operator & DMC';
+
+  const allowedVehicles = [
+    'Private Sedan',
+    'Luxury KDH Van',
+    '4x4 Safari Jeep',
+    'VIP Coach',
+  ] as const;
+  const defaultVehicle = allowedVehicles.includes(raw?.defaultVehicle)
+    ? raw.defaultVehicle
+    : 'Luxury KDH Van';
+
+  const reviewStatus: TravelVendorReviewStatus =
+    raw?.reviewStatus === 'approved' || raw?.reviewStatus === 'rejected'
+      ? raw.reviewStatus
+      : 'pending_review';
+
+  const highlights = Array.isArray(raw?.highlights)
+    ? raw.highlights.map((h: any) => String(h || '').trim()).filter(Boolean).slice(0, 6)
+    : [];
+  const languages = Array.isArray(raw?.languages)
+    ? raw.languages.map((l: any) => String(l || '').trim()).filter(Boolean).slice(0, 8)
+    : ['English', 'Sinhala'];
+  const galleryImages = Array.isArray(raw?.galleryImages)
+    ? raw.galleryImages.filter((g: any) => typeof g === 'string' && g.trim().length > 0).slice(0, 6)
+    : [];
+
+  const now = new Date().toISOString();
+  return {
+    id: String(raw?.id || `tvn_${Date.now()}`).trim().slice(0, 128),
+    vendorRef: String(raw?.vendorRef || `HUTA-TVN-${Math.floor(10000 + Math.random() * 90000)}`)
+      .trim()
+      .toUpperCase()
+      .slice(0, 40),
+    businessName: String(raw?.businessName || 'Sri Lanka Travel Partner').trim().slice(0, 160),
+    contactPerson: String(raw?.contactPerson || 'Partner Representative').trim().slice(0, 120),
+    phone: String(raw?.phone || '').trim().slice(0, 50),
+    email: raw?.email ? String(raw.email).trim().slice(0, 150) : undefined,
+    websiteOrSocial: raw?.websiteOrSocial ? String(raw.websiteOrSocial).trim().slice(0, 260) : undefined,
+    sectorCategory,
+    sectorSpecialty,
+    districtsServed: String(raw?.districtsServed || 'All Island').trim().slice(0, 160),
+    sltdaLicense: raw?.sltdaLicense ? String(raw.sltdaLicense).trim().slice(0, 80) : undefined,
+    isVerifiedSltda: Boolean(raw?.isVerifiedSltda),
+    yearsExperience:
+      raw?.yearsExperience !== undefined && !isNaN(Number(raw.yearsExperience))
+        ? Math.min(80, Math.max(0, Number(raw.yearsExperience)))
+        : undefined,
+    languages: languages.length > 0 ? languages : ['English'],
+    packageTitle: String(raw?.packageTitle || raw?.businessName || 'Sri Lanka Tour Service')
+      .trim()
+      .slice(0, 200),
+    shortTitle: String(raw?.shortTitle || raw?.packageTitle || raw?.businessName || 'Partner Service')
+      .trim()
+      .slice(0, 60),
+    description: String(raw?.description || '').trim().slice(0, 3000),
+    highlights: highlights.length > 0 ? highlights : ['Direct Partner Service', 'Custom Pickup'],
+    includes: String(raw?.includes || 'Dedicated licensed Sri Lanka travel service').trim().slice(0, 600),
+    defaultDays: Math.min(30, Math.max(1, Number(raw?.defaultDays) || 1)),
+    basePriceLkr: Math.max(0, Number(raw?.basePriceLkr) || 0),
+    dailyAddonLkr: Math.max(0, Number(raw?.dailyAddonLkr) || 0),
+    defaultVehicle,
+    image: String(raw?.image || 'heritageSigiriya').trim().slice(0, 300),
+    galleryImages,
+    reviewStatus,
+    updatedAfterReview: Boolean(raw?.updatedAfterReview),
+    adminReviewNote: raw?.adminReviewNote ? String(raw.adminReviewNote).trim().slice(0, 1000) : undefined,
+    reviewedAt: raw?.reviewedAt ? String(raw.reviewedAt).trim().slice(0, 64) : undefined,
+    publishedPackageId: raw?.publishedPackageId ? String(raw.publishedPackageId).trim().slice(0, 128) : undefined,
+    isActive: raw?.isActive !== undefined ? Boolean(raw.isActive) : reviewStatus === 'approved',
+    userId: String(raw?.userId || 'guest').trim().slice(0, 128),
+    createdAt: raw?.createdAt ? String(raw.createdAt) : now,
+    updatedAt: raw?.updatedAt ? String(raw.updatedAt) : now,
+  };
+}
+
+function getStoredTravelVendors(): TravelVendor[] {
+  try {
+    if (fs.existsSync(TRAVEL_VENDORS_FILE)) {
+      const data = fs.readFileSync(TRAVEL_VENDORS_FILE, 'utf-8');
+      const parsed = JSON.parse(data);
+      if (Array.isArray(parsed)) {
+        return parsed.map((v) => normalizeTravelVendorItem(v));
+      }
+    }
+  } catch (err) {
+    console.error('Error reading travel vendors file', err);
+  }
+  return [];
+}
+
+function saveStoredTravelVendors(vendors: TravelVendor[]) {
+  try {
+    fs.writeFileSync(TRAVEL_VENDORS_FILE, JSON.stringify(vendors, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('Error saving travel vendors file', err);
+  }
+}
+
+function buildTravelPackageFromVendor(vendor: TravelVendor): TravelPackageConfig {
+  const pkgId = vendor.publishedPackageId || `pkg_vendor_${vendor.id}`;
+  const destinationCity = (vendor.districtsServed || 'Sri Lanka').split(',')[0]?.trim() || 'Sri Lanka';
+  return {
+    id: pkgId,
+    title: vendor.packageTitle,
+    shortTitle: vendor.shortTitle || vendor.packageTitle.slice(0, 34),
+    category: vendor.sectorCategory,
+    destination: destinationCity,
+    defaultDays: Math.max(1, vendor.defaultDays || 1),
+    basePriceLkr: Math.max(0, vendor.basePriceLkr || 0),
+    dailyAddonLkr: Math.max(0, vendor.dailyAddonLkr || 0),
+    extraAdultPct: 16,
+    childPct: 8,
+    rating: 4.9,
+    reviewCount: 1,
+    defaultVehicle: vendor.defaultVehicle || 'Luxury KDH Van',
+    image: vendor.image || 'heritageSigiriya',
+    badge: vendor.isVerifiedSltda ? 'SLTDA Verified Partner' : 'Partner Provider',
+    highlights: (vendor.highlights || []).slice(0, 4),
+    includes: vendor.includes || vendor.description.slice(0, 220),
+    isActive: vendor.reviewStatus === 'approved' && vendor.isActive,
+    vendorId: vendor.id,
+    vendorName: vendor.businessName,
+    sltdaVerified: vendor.isVerifiedSltda,
+  };
 }
 
 function getStoredReviews(): ListingReview[] {
@@ -2025,6 +2243,7 @@ let donationsCache = getStoredDonations();
 let societyRequestsCache = getStoredSocietyRequests();
 let travelBookingsCache = getStoredTravelBookings();
 let travelConfigCache = getStoredTravelConfig();
+let travelVendorsCache = getStoredTravelVendors();
 let communityAlertsCache = getStoredCommunityAlerts();
 
 // Lazy initialize Gemini client
@@ -6181,6 +6400,8 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
       bookingRef,
       packageId: String(data.packageId || 'custom_sl_trip').trim().slice(0, 128),
       packageTitle: packageTitle.slice(0, 200),
+      vendorId: data.vendorId ? String(data.vendorId).trim().slice(0, 128) : undefined,
+      vendorName: data.vendorName ? String(data.vendorName).trim().slice(0, 160) : undefined,
       category: categoryVal,
       destination: String(data.destination || 'Sri Lanka').trim().slice(0, 120) || 'Sri Lanka',
       startDate: String(data.startDate || now.slice(0, 10)).trim().slice(0, 32),
@@ -6306,6 +6527,285 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
 
   app.delete('/api/admin/travel-bookings/:id', handleAdminDeleteTravelBooking);
   app.delete('/api/travel-bookings/:id', handleAdminDeleteTravelBooking);
+
+  // -------------------------------------------------------------
+  // Sri Lanka Tourist Vendors & Partner Intake Link System
+  // -------------------------------------------------------------
+
+  app.get('/api/travel-vendors', (req, res) => {
+    const isAdminReq = isAdminHeaderAuthorized(req) || req.query.scope === 'admin';
+    if (isAdminReq && !isAdminHeaderAuthorized(req)) {
+      return res.status(403).json({ error: 'Admin privileges required for full vendor queue.' });
+    }
+    const list = isAdminReq
+      ? travelVendorsCache
+      : travelVendorsCache.filter((v) => v.reviewStatus === 'approved' && v.isActive !== false);
+
+    const sorted = [...list].sort((a, b) => {
+      if (isAdminReq) {
+        const aRank = a.reviewStatus === 'pending_review' ? 0 : a.reviewStatus === 'approved' ? 1 : 2;
+        const bRank = b.reviewStatus === 'pending_review' ? 0 : b.reviewStatus === 'approved' ? 1 : 2;
+        if (aRank !== bRank) return aRank - bRank;
+      }
+      return new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime();
+    });
+    res.json(sorted);
+  });
+
+  app.get('/api/travel-vendors/lookup', (req, res) => {
+    const refInput = String(req.query.ref || '').trim().toUpperCase();
+    const phoneRaw = String(req.query.phone || '').trim();
+    if (!refInput || !phoneRaw) {
+      return res.status(400).json({ error: 'Both Partner Reference (e.g. HUTA-TVN-12345) and registered phone are required.' });
+    }
+    const normalizedSearchPhone = (normalizeSriLankanPhone(phoneRaw) || phoneRaw).replace(/[^0-9]/g, '');
+    const searchLast9 = normalizedSearchPhone.slice(-9);
+
+    const match = travelVendorsCache.find((v) => {
+      const refMatches = v.vendorRef.toUpperCase() === refInput || v.id === refInput;
+      if (!refMatches) return false;
+      const vDigits = (normalizeSriLankanPhone(v.phone) || v.phone).replace(/[^0-9]/g, '');
+      const vLast9 = vDigits.slice(-9);
+      return Boolean(searchLast9 && vLast9 && searchLast9 === vLast9);
+    });
+
+    if (!match) {
+      return res.status(404).json({ error: 'No travel vendor application matched that Reference ID & Phone Number.' });
+    }
+    res.json(match);
+  });
+
+  app.post('/api/travel-vendors', (req, res) => {
+    const data = req.body || {};
+    const businessName = String(data.businessName || '').trim();
+    const contactPerson = String(data.contactPerson || '').trim();
+    const rawPhone = String(data.phone || '').trim();
+    const packageTitle = String(data.packageTitle || '').trim();
+
+    if (!businessName || !contactPerson || !rawPhone || !packageTitle) {
+      return res.status(400).json({
+        error: 'Business name, contact person, phone/WhatsApp number, and flagship service/package title are required.',
+      });
+    }
+
+    const now = new Date().toISOString();
+    const id = data.id && String(data.id).trim()
+      ? String(data.id).trim().slice(0, 128)
+      : `tvn_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const vendorRef = data.vendorRef && String(data.vendorRef).trim()
+      ? String(data.vendorRef).trim().toUpperCase().slice(0, 40)
+      : `HUTA-TVN-${Math.floor(10000 + Math.random() * 90000)}`;
+
+    const normalized = normalizeTravelVendorItem({
+      ...data,
+      id,
+      vendorRef,
+      phone: (normalizeSriLankanPhone(rawPhone) || rawPhone).slice(0, 50),
+      reviewStatus: 'pending_review',
+      isVerifiedSltda: false,
+      isActive: false,
+      updatedAfterReview: false,
+      createdAt: data.createdAt || now,
+      updatedAt: now,
+    });
+
+    const idx = travelVendorsCache.findIndex((v) => v.id === normalized.id);
+    if (idx !== -1) {
+      travelVendorsCache[idx] = normalized;
+    } else {
+      travelVendorsCache.unshift(normalized);
+    }
+    saveStoredTravelVendors(travelVendorsCache);
+    persistTravelVendorToFirestore(normalized);
+    res.status(201).json(normalized);
+  });
+
+  app.put('/api/travel-vendors/:id', (req, res) => {
+    const idx = travelVendorsCache.findIndex((v) => v.id === req.params.id);
+    if (idx === -1) {
+      return res.status(404).json({ error: 'Travel vendor application not found.' });
+    }
+    const existing = travelVendorsCache[idx];
+    const body = req.body || {};
+    const isAdminReq = isAdminHeaderAuthorized(req);
+
+    // Self-service vendor verification check when not admin
+    if (!isAdminReq) {
+      const providedRef = String(body.vendorRef || '').trim().toUpperCase();
+      const providedPhone = String(body.verifyPhone || body.phone || '').replace(/[^0-9]/g, '').slice(-9);
+      const existingPhone = (normalizeSriLankanPhone(existing.phone) || existing.phone).replace(/[^0-9]/g, '').slice(-9);
+      const userIdMatch = body.userId && existing.userId && body.userId !== 'guest' && body.userId === existing.userId;
+      const refAndPhoneMatch = providedRef === existing.vendorRef.toUpperCase() && providedPhone && providedPhone === existingPhone;
+
+      if (!userIdMatch && !refAndPhoneMatch) {
+        return res.status(403).json({
+          error: 'Verification failed: Please verify with your Partner Reference ID & registered phone number to update this application.',
+        });
+      }
+    }
+
+    const now = new Date().toISOString();
+    const rawPhone = body.phone !== undefined ? String(body.phone).trim() : existing.phone;
+    const normalizedPhone = (normalizeSriLankanPhone(rawPhone) || rawPhone).slice(0, 50);
+
+    let nextReviewStatus: TravelVendorReviewStatus = existing.reviewStatus;
+    let nextIsVerifiedSltda = existing.isVerifiedSltda;
+    let nextIsActive = existing.isActive;
+    let nextAdminReviewNote = existing.adminReviewNote;
+    let nextReviewedAt = existing.reviewedAt;
+    let nextUpdatedAfterReview = existing.updatedAfterReview;
+    let nextPublishedPackageId = existing.publishedPackageId;
+
+    if (isAdminReq) {
+      if (
+        body.reviewStatus === 'pending_review' ||
+        body.reviewStatus === 'approved' ||
+        body.reviewStatus === 'rejected'
+      ) {
+        nextReviewStatus = body.reviewStatus;
+        nextReviewedAt = now;
+        nextUpdatedAfterReview = false;
+      }
+      if (body.isVerifiedSltda !== undefined) {
+        nextIsVerifiedSltda = Boolean(body.isVerifiedSltda);
+      }
+      if (body.isActive !== undefined) {
+        nextIsActive = Boolean(body.isActive);
+      } else if (body.reviewStatus === 'approved') {
+        nextIsActive = true;
+      } else if (body.reviewStatus === 'rejected') {
+        nextIsActive = false;
+      }
+      if (body.adminReviewNote !== undefined) {
+        nextAdminReviewNote = String(body.adminReviewNote || '').trim().slice(0, 1000) || undefined;
+      }
+    } else {
+      // Vendor self-update puts any previously reviewed/rejected application back into pending_review
+      if (existing.reviewStatus !== 'pending_review') {
+        nextReviewStatus = 'pending_review';
+        nextUpdatedAfterReview = true;
+        nextIsActive = false;
+      }
+    }
+
+    if (nextReviewStatus === 'approved' && nextIsActive && !nextPublishedPackageId) {
+      nextPublishedPackageId = `pkg_vendor_${existing.id}`;
+    }
+
+    const updated = normalizeTravelVendorItem({
+      ...existing,
+      businessName: body.businessName !== undefined ? body.businessName : existing.businessName,
+      contactPerson: body.contactPerson !== undefined ? body.contactPerson : existing.contactPerson,
+      phone: normalizedPhone,
+      email: body.email !== undefined ? body.email : existing.email,
+      websiteOrSocial: body.websiteOrSocial !== undefined ? body.websiteOrSocial : existing.websiteOrSocial,
+      sectorCategory: body.sectorCategory !== undefined ? body.sectorCategory : existing.sectorCategory,
+      sectorSpecialty: body.sectorSpecialty !== undefined ? body.sectorSpecialty : existing.sectorSpecialty,
+      districtsServed: body.districtsServed !== undefined ? body.districtsServed : existing.districtsServed,
+      sltdaLicense: body.sltdaLicense !== undefined ? body.sltdaLicense : existing.sltdaLicense,
+      isVerifiedSltda: nextIsVerifiedSltda,
+      yearsExperience: body.yearsExperience !== undefined ? body.yearsExperience : existing.yearsExperience,
+      languages: body.languages !== undefined ? body.languages : existing.languages,
+      packageTitle: body.packageTitle !== undefined ? body.packageTitle : existing.packageTitle,
+      shortTitle: body.shortTitle !== undefined ? body.shortTitle : existing.shortTitle,
+      description: body.description !== undefined ? body.description : existing.description,
+      highlights: body.highlights !== undefined ? body.highlights : existing.highlights,
+      includes: body.includes !== undefined ? body.includes : existing.includes,
+      defaultDays: body.defaultDays !== undefined ? body.defaultDays : existing.defaultDays,
+      basePriceLkr: body.basePriceLkr !== undefined ? body.basePriceLkr : existing.basePriceLkr,
+      dailyAddonLkr: body.dailyAddonLkr !== undefined ? body.dailyAddonLkr : existing.dailyAddonLkr,
+      defaultVehicle: body.defaultVehicle !== undefined ? body.defaultVehicle : existing.defaultVehicle,
+      image: body.image !== undefined ? body.image : existing.image,
+      galleryImages: body.galleryImages !== undefined ? body.galleryImages : existing.galleryImages,
+      reviewStatus: nextReviewStatus,
+      updatedAfterReview: nextUpdatedAfterReview,
+      adminReviewNote: nextAdminReviewNote,
+      reviewedAt: nextReviewedAt,
+      publishedPackageId: nextPublishedPackageId,
+      isActive: nextIsActive,
+      updatedAt: now,
+    });
+
+    travelVendorsCache[idx] = updated;
+    saveStoredTravelVendors(travelVendorsCache);
+    persistTravelVendorToFirestore(updated);
+
+    // Sync corresponding live TravelPackageConfig if published or deactivated
+    if (isAdminReq && (body.syncToPackages !== false)) {
+      if (updated.reviewStatus === 'approved' && updated.isActive) {
+        const syncedPkg = buildTravelPackageFromVendor(updated);
+        const existingPkgIdx = travelConfigCache.packages.findIndex(
+          (p) => p.id === syncedPkg.id || p.vendorId === updated.id
+        );
+        const nextPackages =
+          existingPkgIdx !== -1
+            ? travelConfigCache.packages.map((p, i) => (i === existingPkgIdx ? { ...p, ...syncedPkg } : p))
+            : [syncedPkg, ...travelConfigCache.packages];
+        travelConfigCache = {
+          ...travelConfigCache,
+          packages: nextPackages.slice(0, 60),
+          updatedAt: now,
+        };
+        saveStoredTravelConfig(travelConfigCache);
+        persistTravelConfigToFirestore(travelConfigCache);
+      } else if (updated.publishedPackageId) {
+        const hasPkg = travelConfigCache.packages.some(
+          (p) => p.id === updated.publishedPackageId || p.vendorId === updated.id
+        );
+        if (hasPkg) {
+          travelConfigCache = {
+            ...travelConfigCache,
+            packages: travelConfigCache.packages.map((p) =>
+              p.id === updated.publishedPackageId || p.vendorId === updated.id
+                ? { ...p, isActive: false }
+                : p
+            ),
+            updatedAt: now,
+          };
+          saveStoredTravelConfig(travelConfigCache);
+          persistTravelConfigToFirestore(travelConfigCache);
+        }
+      }
+    }
+
+    res.json(updated);
+  });
+
+  const handleAdminDeleteTravelVendor = (req: express.Request, res: express.Response) => {
+    if (!isAdminHeaderAuthorized(req)) {
+      return res.status(403).json({ error: 'Admin privileges required to delete travel vendors.' });
+    }
+    const idx = travelVendorsCache.findIndex((v) => v.id === req.params.id);
+    let removedVendor: TravelVendor | undefined;
+    if (idx !== -1) {
+      removedVendor = travelVendorsCache[idx];
+      travelVendorsCache.splice(idx, 1);
+      saveStoredTravelVendors(travelVendorsCache);
+    }
+    deleteTravelVendorFromFirestore(req.params.id);
+
+    if (removedVendor) {
+      const hasPkg = travelConfigCache.packages.some(
+        (p) => p.vendorId === removedVendor!.id || (removedVendor!.publishedPackageId && p.id === removedVendor!.publishedPackageId)
+      );
+      if (hasPkg) {
+        travelConfigCache = {
+          ...travelConfigCache,
+          packages: travelConfigCache.packages.filter(
+            (p) => p.vendorId !== removedVendor!.id && p.id !== removedVendor!.publishedPackageId
+          ),
+          updatedAt: new Date().toISOString(),
+        };
+        saveStoredTravelConfig(travelConfigCache);
+        persistTravelConfigToFirestore(travelConfigCache);
+      }
+    }
+
+    res.json({ success: true });
+  };
+
+  app.delete('/api/admin/travel-vendors/:id', handleAdminDeleteTravelVendor);
+  app.delete('/api/travel-vendors/:id', handleAdminDeleteTravelVendor);
 
   // -------------------------------------------------------------
   // Sri Lanka Daily Rates Tracker (Live FX + Fuel, Gold & Market Reference)
@@ -7175,6 +7675,36 @@ self.addEventListener('activate', function(event) {
       } catch (e) {
         if (isQuotaExceededError(e)) return;
         console.warn('[Firestore] Initial travel config sync warning:', e);
+      }
+
+      try {
+        const tvnSnap = await getDocs(collection(firestoreDb, 'travel_vendors'));
+        if (!tvnSnap.empty) {
+          const remoteVendors: TravelVendor[] = [];
+          tvnSnap.forEach((d) => {
+            remoteVendors.push(normalizeTravelVendorItem({ ...d.data(), id: d.id }));
+          });
+          const tvnMap = new Map<string, TravelVendor>();
+          travelVendorsCache.forEach((v) => tvnMap.set(v.id, v));
+          remoteVendors.forEach((v) => {
+            const existing = tvnMap.get(v.id);
+            const existingTs = existing ? new Date(existing.updatedAt || existing.createdAt || 0).getTime() : 0;
+            const incomingTs = new Date(v.updatedAt || v.createdAt || 0).getTime();
+            if (!existing || incomingTs >= existingTs) {
+              tvnMap.set(v.id, v);
+            }
+          });
+          travelVendorsCache = Array.from(tvnMap.values());
+          saveStoredTravelVendors(travelVendorsCache);
+          console.log(`[Firestore] Initialized travel vendors cache with ${travelVendorsCache.length} partners`);
+        } else if (travelVendorsCache.length > 0) {
+          for (const v of travelVendorsCache) {
+            persistTravelVendorToFirestore(v);
+          }
+        }
+      } catch (e) {
+        if (isQuotaExceededError(e)) return;
+        console.warn('[Firestore] Initial travel vendors sync warning:', e);
       }
 
       try {

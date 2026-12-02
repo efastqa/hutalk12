@@ -426,6 +426,10 @@ interface HutaInPageProps {
   currentUser?: User | null;
   initialSectionFocus?: 'all' | 'society' | 'travel' | 'events';
   onConsumeInitialSectionFocus?: () => void;
+  initialOpenTravelVendorApply?: boolean;
+  initialVendorSector?: string;
+  initialVendorRef?: string;
+  onConsumeVendorLinkIntent?: () => void;
 }
 
 export const HutaInPage: React.FC<HutaInPageProps> = ({
@@ -440,6 +444,10 @@ export const HutaInPage: React.FC<HutaInPageProps> = ({
   currentUser,
   initialSectionFocus,
   onConsumeInitialSectionFocus,
+  initialOpenTravelVendorApply = false,
+  initialVendorSector,
+  initialVendorRef,
+  onConsumeVendorLinkIntent,
 }) => {
   const allEvents = events;
   const displaySpotlight = allEvents.filter((e) => e.isSpotlight);
@@ -842,6 +850,10 @@ export const HutaInPage: React.FC<HutaInPageProps> = ({
           <SriLankaTravelBookingSection
             currentUser={currentUser}
             isAdminLoggedIn={isAdminLoggedIn}
+            initialOpenVendorModal={initialOpenTravelVendorApply}
+            initialVendorSector={initialVendorSector}
+            initialVendorRef={initialVendorRef}
+            onConsumeVendorLinkIntent={onConsumeVendorLinkIntent}
             onOpenAdminTravelControl={onOpenAdminTravelControl}
             onToast={onToast}
           />

@@ -131,6 +131,15 @@ export default function App() {
   const [hutaInFocus, setHutaInFocus] = useState<'all' | 'society' | 'travel' | 'events' | undefined>(
     () => initialRoute.hutaInFocus
   );
+  const [travelVendorApply, setTravelVendorApply] = useState<boolean>(
+    () => Boolean(initialRoute.travelVendorApply)
+  );
+  const [travelVendorSector, setTravelVendorSector] = useState<string | undefined>(
+    () => initialRoute.travelVendorSector
+  );
+  const [travelVendorRef, setTravelVendorRef] = useState<string | undefined>(
+    () => initialRoute.travelVendorRef
+  );
   const [lifeHubFocus, setLifeHubFocus] = useState<LifeHubSectionId>(
     () => initialRoute.lifeHubFocus || 'boardings'
   );
@@ -313,7 +322,9 @@ export default function App() {
       } else if (currentTab === 'estore' && targetEStoreForView) {
         targetPath = buildEStoreSeoPath(targetEStoreForView);
       } else if (currentTab === 'huta_in') {
-        targetPath = buildTabSeoPath('huta_in', { hutaInFocus });
+        targetPath = travelVendorApply
+          ? '/travel-partner-apply'
+          : buildTabSeoPath('huta_in', { hutaInFocus });
       } else if (currentTab === 'life_hub') {
         targetPath = buildTabSeoPath('life_hub', { lifeHubFocus });
       } else {
@@ -330,6 +341,11 @@ export default function App() {
       url.searchParams.delete('category');
       url.searchParams.delete('district');
       url.searchParams.delete('location');
+      if (!travelVendorApply) {
+        url.searchParams.delete('vendor_apply');
+        url.searchParams.delete('sector');
+        url.searchParams.delete('ref');
+      }
       url.pathname = targetPath;
 
       const nextUrl = `${url.pathname}${url.search}${url.hash}`;
@@ -347,6 +363,7 @@ export default function App() {
     selectedListing,
     targetEStoreForView,
     hutaInFocus,
+    travelVendorApply,
     lifeHubFocus,
     pendingListingIdFromUrl,
     pendingStoreIdFromUrl,
@@ -380,6 +397,9 @@ export default function App() {
         setSelectedCategory(parsed.category || 'All');
         setSelectedLocation(parsed.district || 'All Sri Lanka');
         setHutaInFocus(parsed.hutaInFocus);
+        setTravelVendorApply(Boolean(parsed.travelVendorApply));
+        setTravelVendorSector(parsed.travelVendorSector);
+        setTravelVendorRef(parsed.travelVendorRef);
         if (parsed.lifeHubFocus) {
           setLifeHubFocus(parsed.lifeHubFocus);
         }
@@ -1790,6 +1810,14 @@ export default function App() {
             isAdminLoggedIn={isAdminLoggedIn}
             initialSectionFocus={hutaInFocus}
             onConsumeInitialSectionFocus={() => setHutaInFocus(undefined)}
+            initialOpenTravelVendorApply={travelVendorApply}
+            initialVendorSector={travelVendorSector}
+            initialVendorRef={travelVendorRef}
+            onConsumeVendorLinkIntent={() => {
+              setTravelVendorApply(false);
+              setTravelVendorSector(undefined);
+              setTravelVendorRef(undefined);
+            }}
             onNavigateToAdminEvents={handleOpenAdminPortal}
             onOpenAdminTravelControl={() => {
               setInitialAdminTab('travel_bookings');

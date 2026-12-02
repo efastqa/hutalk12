@@ -26,6 +26,8 @@ import {
   Lock,
   SlidersHorizontal,
   Percent,
+  Briefcase,
+  Link2,
 } from 'lucide-react';
 import {
   TravelBooking,
@@ -33,9 +35,11 @@ import {
   TravelPackageConfig,
   TravelPricingConfig,
   TravelVehicleTier,
+  TravelVendor,
   User,
 } from '../types';
 import { api } from '../services/api';
+import { TravelVendorPortalModal } from './TravelVendorPortalModal';
 import {
   DEFAULT_TRAVEL_CONFIG,
   calculateTravelQuote,
@@ -66,6 +70,10 @@ const CATEGORY_TABS: ('All' | TravelPackageCategory)[] = [
 interface SriLankaTravelBookingSectionProps {
   currentUser?: User | null;
   isAdminLoggedIn?: boolean;
+  initialOpenVendorModal?: boolean;
+  initialVendorSector?: string;
+  initialVendorRef?: string;
+  onConsumeVendorLinkIntent?: () => void;
   onOpenAdminTravelControl?: () => void;
   onToast?: (msg: string, type?: 'success' | 'error' | 'info') => void;
 }
@@ -73,6 +81,10 @@ interface SriLankaTravelBookingSectionProps {
 export const SriLankaTravelBookingSection: React.FC<SriLankaTravelBookingSectionProps> = ({
   currentUser,
   isAdminLoggedIn = false,
+  initialOpenVendorModal = false,
+  initialVendorSector,
+  initialVendorRef,
+  onConsumeVendorLinkIntent,
   onOpenAdminTravelControl,
   onToast,
 }) => {
@@ -81,21 +93,41 @@ export const SriLankaTravelBookingSection: React.FC<SriLankaTravelBookingSection
 
   // Admin-controlled live config (packages, charges, vehicles, add-ons, discounts/fees)
   const [travelConfig, setTravelConfig] = useState<TravelPricingConfig>(DEFAULT_TRAVEL_CONFIG);
+  const [approvedVendors, setApprovedVendors] = useState<TravelVendor[]>([]);
+  const [vendorPortalOpen, setVendorPortalOpen] = useState<boolean>(initialOpenVendorModal);
+  const [vendorPortalMode, setVendorPortalMode] = useState<'apply' | 'lookup'>(
+    initialVendorRef ? 'lookup' : 'apply'
+  );
+  const [copiedVendorLink, setCopiedVendorLink] = useState<boolean>(false);
+
+  const loadTravelData = () => {
+    Promise.all([
+      api.getTravelConfig().catch(() => DEFAULT_TRAVEL_CONFIG),
+      api.getPublicTravelVendors().catch(() => []),
+    ]).then(([cfg, vendors]) => {
+      if (cfg && Array.isArray(cfg.packages)) {
+        setTravelConfig(cfg);
+      }
+      if (Array.isArray(vendors)) {
+        setApprovedVendors(vendors);
+      }
+    });
+  };
 
   useEffect(() => {
-    let mounted = true;
-    api
-      .getTravelConfig()
-      .then((cfg) => {
-        if (mounted && cfg && Array.isArray(cfg.packages)) {
-          setTravelConfig(cfg);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      mounted = false;
-    };
+    loadTravelData();
   }, []);
+
+  useEffect(() => {
+    if (initialOpenVendorModal) {
+      setVendorPortalMode(initialVendorRef ? 'lookup' : 'apply');
+      setVendorPortalOpen(true);
+      const el = document.getElementById('travel-booking-system-section');
+      if (el) {
+        setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+      }
+    }
+  }, [initialOpenVendorModal, initialVendorRef]);
 
   const [selectedCategory, setSelectedCategory] = useState<'All' | TravelPackageCategory>('All');
   const [selectedDestination, setSelectedDestination] = useState<string>('All Island');
@@ -139,10 +171,42 @@ export const SriLankaTravelBookingSection: React.FC<SriLankaTravelBookingSection
     }
   }, [currentUser]);
 
-  const activePackages = useMemo(
-    () => (travelConfig.packages || []).filter((p) => p.isActive !== false),
-    [travelConfig.packages]
-  );
+  const activePackages = useMemo(() => {
+    const basePkgs = (travelConfig.packages || []).filter((p) => p.isActive !== false);
+    const existingIds = new Set(basePkgs.map((p) => p.id));
+    const existingVendorIds = new Set(basePkgs.map((p) => p.vendorId).filter(Boolean));
+
+    const vendorPkgs: TravelPackageConfig[] = [];
+    for (const v of approvedVendors) {
+      if (v.reviewStatus !== 'approved' || v.isActive === false) continue;
+      const pkgId = v.publishedPackageId || `pkg_vendor_${v.id}`;
+      if (existingIds.has(pkgId) || existingVendorIds.has(v.id)) continue;
+      vendorPkgs.push({
+        id: pkgId,
+        title: v.packageTitle,
+        shortTitle: v.shortTitle || v.packageTitle.slice(0, 34),
+        category: v.sectorCategory,
+        destination: (v.districtsServed || 'Sri Lanka').split(',')[0]?.trim() || 'Sri Lanka',
+        defaultDays: Math.max(1, v.defaultDays || 1),
+        basePriceLkr: Math.max(0, v.basePriceLkr || 0),
+        dailyAddonLkr: Math.max(0, v.dailyAddonLkr || 0),
+        extraAdultPct: 16,
+        childPct: 8,
+        rating: 4.9,
+        reviewCount: 1,
+        defaultVehicle: v.defaultVehicle || 'Luxury KDH Van',
+        image: v.image || 'heritageSigiriya',
+        badge: v.isVerifiedSltda ? 'SLTDA Verified Partner' : 'Partner Provider',
+        highlights: (v.highlights || []).slice(0, 4),
+        includes: v.includes || v.description.slice(0, 220),
+        isActive: true,
+        vendorId: v.id,
+        vendorName: v.businessName,
+        sltdaVerified: v.isVerifiedSltda,
+      });
+    }
+    return [...vendorPkgs, ...basePkgs];
+  }, [travelConfig.packages, approvedVendors]);
 
   const activeVehicleTiers = useMemo(() => {
     const list = (travelConfig.vehicleTiers || []).filter((v) => v.isActive !== false);
@@ -279,6 +343,8 @@ export const SriLankaTravelBookingSection: React.FC<SriLankaTravelBookingSection
         packageTitle: isCustomTrip
           ? `Custom Sri Lanka Tour: ${destinationVal}`
           : bookingPkg.title,
+        vendorId: bookingPkg.vendorId,
+        vendorName: bookingPkg.vendorName,
         category: bookingPkg.category,
         destination: destinationVal,
         startDate,
@@ -413,10 +479,41 @@ export const SriLankaTravelBookingSection: React.FC<SriLankaTravelBookingSection
                 type="button"
                 id="travel-custom-trip-btn"
                 onClick={openCustomTripModal}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FF5A36] hover:bg-[#ff431a] text-white text-xs font-extrabold shadow-md shadow-[#FF5A36]/25 transition-all cursor-pointer active:scale-95"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FF5A36] hover:bg-[#ff431a] text-white text-xs font-extrabold whitespace-nowrap shrink-0 shadow-md shadow-[#FF5A36]/25 transition-all cursor-pointer active:scale-95"
               >
                 <Compass className="w-3.5 h-3.5" />
                 <span>Tailor-Made Trip</span>
+              </button>
+
+              <button
+                type="button"
+                id="travel-vendor-portal-btn"
+                onClick={() => {
+                  setVendorPortalMode('apply');
+                  setVendorPortalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-extrabold whitespace-nowrap shrink-0 transition-all cursor-pointer active:scale-95"
+              >
+                <Briefcase className="w-3.5 h-3.5 text-cyan-300" />
+                <span>Add Travel Service</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const inviteUrl = `${window.location.origin}/travel-partner-apply`;
+                  if (navigator.clipboard) {
+                    navigator.clipboard.writeText(inviteUrl).catch(() => {});
+                  }
+                  setCopiedVendorLink(true);
+                  setTimeout(() => setCopiedVendorLink(false), 2000);
+                  onToast?.('Tourist vendor invite link copied!', 'info');
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-slate-200 text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer"
+                title="Copy shareable tourist vendor intake URL"
+              >
+                {copiedVendorLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Link2 className="w-3.5 h-3.5 text-cyan-300" />}
+                <span>{copiedVendorLink ? 'Link Copied' : 'Partner Link'}</span>
               </button>
 
               {isAdminLoggedIn && onOpenAdminTravelControl && (
@@ -424,7 +521,7 @@ export const SriLankaTravelBookingSection: React.FC<SriLankaTravelBookingSection
                   type="button"
                   id="travel-admin-control-btn"
                   onClick={onOpenAdminTravelControl}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 text-xs font-extrabold transition-all cursor-pointer active:scale-95"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 text-xs font-extrabold whitespace-nowrap shrink-0 transition-all cursor-pointer active:scale-95"
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
                   <span>Admin Control & Charges</span>
@@ -582,16 +679,16 @@ export const SriLankaTravelBookingSection: React.FC<SriLankaTravelBookingSection
                           <span className="hidden sm:inline">{pkg.title}</span>
                         </h3>
 
-                        <div className="hidden sm:flex flex-wrap gap-1 mt-2">
-                          {(pkg.highlights || []).slice(0, 2).map((h) => (
-                            <span
-                              key={h}
-                              className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-white dark:bg-[#23283A] border border-gray-200/70 dark:border-[#2E344A] text-gray-600 dark:text-gray-300"
-                            >
-                              {h}
-                            </span>
-                          ))}
-                        </div>
+                        {pkg.vendorName && (
+                          <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-cyan-700 dark:text-cyan-300 truncate">
+                            {pkg.sltdaVerified && <ShieldCheck className="w-3 h-3 shrink-0 text-emerald-500" />}
+                            <span className="truncate">By {pkg.vendorName}</span>
+                          </div>
+                        )}
+
+                        <p className="hidden sm:block text-[11px] text-gray-500 dark:text-gray-400 mt-1.5 truncate">
+                          {(pkg.highlights || []).slice(0, 2).join(' · ')}
+                        </p>
                       </div>
                     </div>
 
@@ -634,6 +731,91 @@ export const SriLankaTravelBookingSection: React.FC<SriLankaTravelBookingSection
               })}
             </div>
           )}
+
+          {/* Travel Sector Partners Directory & Link CTA Strip */}
+          <div className="mt-6 pt-5 border-t border-gray-100 dark:border-[#252836]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h4 className="text-sm font-black text-gray-900 dark:text-white flex items-center gap-1.5">
+                  <Briefcase className="w-4 h-4 text-[#FF5A36]" />
+                  <span>
+                    Sri Lanka Travel Sector Partners
+                    {approvedVendors.length > 0 ? ` (${approvedVendors.length} Verified Live)` : ''}
+                  </span>
+                </h4>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                  Are you a tour operator, safari jeep owner, tourist chauffeur, villa, or licensed guide? Submit your details via our partner link for review & live USD/LKR booking.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVendorPortalMode('lookup');
+                    setVendorPortalOpen(true);
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-[#1E2230] hover:bg-gray-200 dark:hover:bg-[#262B3D] text-gray-800 dark:text-gray-200 text-xs font-bold whitespace-nowrap cursor-pointer"
+                >
+                  Check / Update Application
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVendorPortalMode('apply');
+                    setVendorPortalOpen(true);
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl bg-[#0A2540] dark:bg-[#FF5A36] text-white text-xs font-extrabold whitespace-nowrap cursor-pointer"
+                >
+                  + Add Your Travel Service
+                </button>
+              </div>
+            </div>
+
+            {approvedVendors.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3.5">
+                {approvedVendors.slice(0, 6).map((vendor) => {
+                  const matchingPkg = activePackages.find(
+                    (p) => p.vendorId === vendor.id || (vendor.publishedPackageId && p.id === vendor.publishedPackageId)
+                  );
+                  return (
+                    <div
+                      key={vendor.id}
+                      className="p-3 rounded-2xl bg-gray-50 dark:bg-[#1A1E2B] border border-gray-200/80 dark:border-[#272B3B] flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <img
+                          src={resolveTravelImage(vendor.image)}
+                          alt={vendor.businessName}
+                          referrerPolicy="no-referrer"
+                          className="w-11 h-11 rounded-xl object-cover shrink-0 bg-slate-900"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-black text-gray-900 dark:text-white flex items-center gap-1 truncate">
+                            {vendor.isVerifiedSltda && (
+                              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                            )}
+                            <span className="truncate">{vendor.businessName}</span>
+                          </div>
+                          <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 truncate">
+                            {vendor.sectorSpecialty} · {vendor.districtsServed}
+                          </div>
+                        </div>
+                      </div>
+                      {matchingPkg && (
+                        <button
+                          type="button"
+                          onClick={() => openPackageModal(matchingPkg, false)}
+                          className="px-2.5 py-1.5 rounded-xl bg-[#FF5A36] hover:bg-[#ff431a] text-white text-[11px] font-extrabold whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          Book
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -1104,6 +1286,21 @@ export const SriLankaTravelBookingSection: React.FC<SriLankaTravelBookingSection
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Tourist Vendor Registration & Self-Service Status/Update Portal Modal */}
+      <TravelVendorPortalModal
+        isOpen={vendorPortalOpen}
+        initialMode={vendorPortalMode}
+        initialSector={initialVendorSector}
+        initialRef={initialVendorRef}
+        usdRate={usdRate}
+        onClose={() => {
+          setVendorPortalOpen(false);
+          onConsumeVendorLinkIntent?.();
+        }}
+        onToast={onToast}
+        onVendorUpdated={loadTravelData}
+      />
     </motion.section>
   );
 };

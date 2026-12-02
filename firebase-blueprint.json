@@ -333,6 +333,8 @@
         "bookingRef": { "type": "string", "maxLength": 40 },
         "packageId": { "type": "string", "maxLength": 128 },
         "packageTitle": { "type": "string", "maxLength": 200 },
+        "vendorId": { "type": "string", "maxLength": 128 },
+        "vendorName": { "type": "string", "maxLength": 160 },
         "category": { "type": "string", "enum": ["Tour Packages", "Safaris & Wildlife", "Transfers & Chauffeurs", "Boutique Stays"] },
         "destination": { "type": "string", "maxLength": 120 },
         "startDate": { "type": "string", "maxLength": 32 },
@@ -414,6 +416,48 @@
         "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "beneficiaryName", "title", "category", "district", "urgency", "status", "story", "contactPhone", "createdAt"]
+    },
+    "TravelVendor": {
+      "title": "TravelVendor",
+      "description": "Sri Lanka tourist vendor application & verified partner profile for HUTA Travel & Tourism Booking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "vendorRef": { "type": "string", "maxLength": 40 },
+        "businessName": { "type": "string", "maxLength": 160 },
+        "contactPerson": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 50 },
+        "email": { "type": "string", "maxLength": 150 },
+        "websiteOrSocial": { "type": "string", "maxLength": 400 },
+        "sectorCategory": { "type": "string", "enum": ["Tour Packages", "Safaris & Wildlife", "Transfers & Chauffeurs", "Boutique Stays"] },
+        "sectorSpecialty": { "type": "string", "maxLength": 120 },
+        "districtsServed": { "type": "string", "maxLength": 160 },
+        "sltdaLicense": { "type": "string", "maxLength": 80 },
+        "isVerifiedSltda": { "type": "boolean" },
+        "yearsExperience": { "type": "number" },
+        "languages": { "type": "array" },
+        "packageTitle": { "type": "string", "maxLength": 200 },
+        "shortTitle": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 3000 },
+        "highlights": { "type": "array" },
+        "includes": { "type": "string", "maxLength": 600 },
+        "defaultDays": { "type": "number" },
+        "basePriceLkr": { "type": "number" },
+        "dailyAddonLkr": { "type": "number" },
+        "defaultVehicle": { "type": "string", "enum": ["Private Sedan", "Luxury KDH Van", "4x4 Safari Jeep", "VIP Coach"] },
+        "image": { "type": "string", "maxLength": 1000 },
+        "galleryImages": { "type": "array" },
+        "reviewStatus": { "type": "string", "enum": ["pending_review", "approved", "rejected"] },
+        "updatedAfterReview": { "type": "boolean" },
+        "adminReviewNote": { "type": "string", "maxLength": 1000 },
+        "reviewedAt": { "type": "string", "maxLength": 64 },
+        "publishedPackageId": { "type": "string", "maxLength": 128 },
+        "isActive": { "type": "boolean" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "vendorRef", "businessName", "contactPerson", "phone", "sectorCategory", "districtsServed", "packageTitle", "basePriceLkr", "reviewStatus", "isActive", "createdAt"]
     }
   },
   "firestore": {
@@ -484,6 +528,10 @@
     "/society_requests/{requestId}": {
       "schema": { "$ref": "#/entities/SocietyHelpRequest" },
       "description": "HUTA IN Society individual medical, education, and relief help appeals with images and proof documents."
+    },
+    "/travel_vendors/{vendorId}": {
+      "schema": { "$ref": "#/entities/TravelVendor" },
+      "description": "Sri Lanka tourist vendor submissions, admin reviews, updates, and published partner listings."
     }
   }
 }

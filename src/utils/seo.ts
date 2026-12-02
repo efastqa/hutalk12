@@ -220,6 +220,9 @@ export interface ParsedSeoRoute {
   storeId?: string;
   hutaInFocus?: 'all' | 'society' | 'travel' | 'events';
   lifeHubFocus?: LifeHubSectionId;
+  travelVendorApply?: boolean;
+  travelVendorSector?: string;
+  travelVendorRef?: string;
 }
 
 export function parseSeoRoute(pathname: string, search: string = ''): ParsedSeoRoute {
@@ -252,14 +255,40 @@ export function parseSeoRoute(pathname: string, search: string = ''): ParsedSeoR
   if (lowerPath === '/estores' || lowerPath === '/estore' || lowerPath === '/e-stores') {
     return { tab: 'estore', storeId: params.get('store') || undefined };
   }
+  if (
+    lowerPath === '/travel-partner-apply' ||
+    lowerPath === '/travel-vendor-apply' ||
+    lowerPath === '/travel-vendor-register'
+  ) {
+    return {
+      tab: 'huta_in',
+      hutaInFocus: 'travel',
+      travelVendorApply: true,
+      travelVendorSector: params.get('sector') || undefined,
+      travelVendorRef: params.get('ref') || undefined,
+    };
+  }
   if (lowerPath === '/travel' || lowerPath === '/visit-sri-lanka') {
-    return { tab: 'huta_in', hutaInFocus: 'travel' };
+    return {
+      tab: 'huta_in',
+      hutaInFocus: 'travel',
+      travelVendorApply: params.get('vendor_apply') === '1',
+      travelVendorSector: params.get('sector') || undefined,
+      travelVendorRef: params.get('ref') || undefined,
+    };
   }
   if (lowerPath === '/society') {
     return { tab: 'huta_in', hutaInFocus: 'society' };
   }
   if (lowerPath === '/huta-in') {
-    return { tab: 'huta_in', hutaInFocus: 'all' };
+    const secParam = params.get('section');
+    return {
+      tab: 'huta_in',
+      hutaInFocus: secParam === 'travel' || secParam === 'society' || secParam === 'events' ? secParam : 'all',
+      travelVendorApply: params.get('vendor_apply') === '1',
+      travelVendorSector: params.get('sector') || undefined,
+      travelVendorRef: params.get('ref') || undefined,
+    };
   }
   if (lowerPath === '/sri-lanka-hub') {
     return { tab: 'life_hub', lifeHubFocus: 'boardings' };
@@ -312,7 +341,16 @@ export function parseSeoRoute(pathname: string, search: string = ''): ParsedSeoR
   const distParam = params.get('district') || params.get('location') || undefined;
 
   if (tabParam === 'estore') return { tab: 'estore', storeId: storeParam };
-  if (tabParam === 'huta_in') return { tab: 'huta_in', hutaInFocus: 'all' };
+  if (tabParam === 'huta_in') {
+    const secParam = params.get('section');
+    return {
+      tab: 'huta_in',
+      hutaInFocus: secParam === 'travel' || secParam === 'society' || secParam === 'events' ? secParam : 'all',
+      travelVendorApply: params.get('vendor_apply') === '1',
+      travelVendorSector: params.get('sector') || undefined,
+      travelVendorRef: params.get('ref') || undefined,
+    };
+  }
   if (tabParam === 'life_hub') return { tab: 'life_hub', lifeHubFocus: (params.get('section') as LifeHubSectionId) || 'boardings' };
   if (tabParam === 'hot_news') return { tab: 'hot_news' };
   if (tabParam === 'donate') return { tab: 'donate' };
@@ -537,6 +575,23 @@ export function buildSeoMetaPayload(options: {
   }
 
   if (route.tab === 'huta_in') {
+    if (route.travelVendorApply) {
+      return {
+        title: 'Register as a Sri Lanka Travel Partner & Vendor | HUTA.LK',
+        description:
+          'Submit your Sri Lanka tour operator, 4x4 safari jeep, chauffeur van, or boutique stay package for HUTA Admin review, live USD/LKR booking & updates.',
+        canonicalUrl: `${origin}/travel-partner-apply`,
+        ogType: 'website',
+        ogImage: `${origin}${DEFAULT_SEO_OG_IMAGE}`,
+        robots: 'index, follow',
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: 'Sri Lanka Travel & Tourism Partner Registration — HUTA.LK',
+          url: `${origin}/travel-partner-apply`,
+        },
+      };
+    }
     if (route.hutaInFocus === 'travel') {
       return {
         title: 'Visit Sri Lanka Travel & Tour Bookings (LKR/USD) | HUTA IN',

@@ -28,6 +28,7 @@ import {
   UserCheck,
   Clock,
   XCircle,
+  Briefcase,
 } from 'lucide-react';
 import {
   TravelAddonConfig,
@@ -37,8 +38,10 @@ import {
   TravelPackageConfig,
   TravelPricingConfig,
   TravelVehicleTier,
+  TravelVendor,
 } from '../types';
 import { api } from '../services/api';
+import { AdminTravelVendorsTab } from './AdminTravelVendorsTab';
 import {
   DEFAULT_TRAVEL_CONFIG,
   DEFAULT_USD_RATE_LKR,
@@ -72,10 +75,12 @@ const VEHICLE_NAMES: TravelVehicleTier[] = [
 export const AdminTravelBookingManager: React.FC<AdminTravelBookingManagerProps> = ({
   onToast,
 }) => {
-  const [subTab, setSubTab] = useState<'bookings' | 'pricing'>('bookings');
+  const [subTab, setSubTab] = useState<'bookings' | 'pricing' | 'vendors'>('bookings');
 
   // Admin Bookings State
   const [bookings, setBookings] = useState<TravelBooking[]>([]);
+  const [vendors, setVendors] = useState<TravelVendor[]>([]);
+  const [isLoadingVendors, setIsLoadingVendors] = useState<boolean>(true);
   const [isLoadingBookings, setIsLoadingBookings] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<'all' | TravelBookingStatus>('all');
@@ -130,16 +135,20 @@ export const AdminTravelBookingManager: React.FC<AdminTravelBookingManagerProps>
   const loadAllData = async () => {
     setIsLoadingBookings(true);
     setIsLoadingConfig(true);
+    setIsLoadingVendors(true);
     try {
-      const [bks, cfg] = await Promise.all([
+      const [bks, cfg, vns] = await Promise.all([
         api.getAdminTravelBookings().catch(() => []),
         api.getTravelConfig().catch(() => DEFAULT_TRAVEL_CONFIG),
+        api.getAdminTravelVendors().catch(() => []),
       ]);
       setBookings(bks);
       setConfig(cfg);
+      setVendors(vns);
     } finally {
       setIsLoadingBookings(false);
       setIsLoadingConfig(false);
+      setIsLoadingVendors(false);
     }
   };
 
@@ -163,8 +172,17 @@ export const AdminTravelBookingManager: React.FC<AdminTravelBookingManagerProps>
       .filter((b) => b.status !== 'cancelled')
       .reduce((acc, b) => acc + Math.max(0, Number(b.totalLkr) || 0), 0);
     const activePackagesCount = config.packages.filter((p) => p.isActive !== false).length;
-    return { totalCount, pendingCount, confirmedCount, cancelledCount, revenueLkr, activePackagesCount };
-  }, [bookings, config.packages]);
+    const pendingVendorsCount = vendors.filter((v) => v.reviewStatus === 'pending_review').length;
+    return {
+      totalCount,
+      pendingCount,
+      confirmedCount,
+      cancelledCount,
+      revenueLkr,
+      activePackagesCount,
+      pendingVendorsCount,
+    };
+  }, [bookings, config.packages, vendors]);
 
   const filteredBookings = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -466,14 +484,30 @@ export const AdminTravelBookingManager: React.FC<AdminTravelBookingManagerProps>
             <button
               type="button"
               onClick={() => setSubTab('pricing')}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer ${
                 subTab === 'pricing'
                   ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/25'
                   : 'bg-white/10 hover:bg-white/20 text-white border border-white/15'
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Tour Packages & Charges ({config.packages.length})</span>
+              <span>Tour Packages &amp; Charges ({config.packages.length})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSubTab('vendors')}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer ${
+                subTab === 'vendors'
+                  ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/25'
+                  : 'bg-white/10 hover:bg-white/20 text-white border border-white/15'
+              }`}
+            >
+              <Briefcase className="w-3.5 h-3.5" />
+              <span>
+                Tourist Vendors ({vendors.length}
+                {metrics.pendingVendorsCount > 0 ? ` · ${metrics.pendingVendorsCount} Pending` : ''})
+              </span>
             </button>
 
             <button
@@ -641,7 +675,14 @@ export const AdminTravelBookingManager: React.FC<AdminTravelBookingManagerProps>
 
                       {/* Trip Details */}
                       <div>
-                        <div className="text-xs font-extrabold text-gray-900">{b.packageTitle}</div>
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="text-xs font-extrabold text-gray-900">{b.packageTitle}</div>
+                          {b.vendorName && (
+                            <span className="text-[10px] font-bold text-cyan-800 bg-cyan-50 border border-cyan-200 px-2 py-0.5 rounded-md">
+                              Partner: {b.vendorName}
+                            </span>
+                          )}
+                        </div>
                         <div className="grid grid-cols-2 gap-2 text-[11px] text-gray-600 mt-2">
                           <div className="flex items-center gap-1.5">
                             <Calendar className="w-3.5 h-3.5 text-[#FF5A36]" />
@@ -780,6 +821,17 @@ export const AdminTravelBookingManager: React.FC<AdminTravelBookingManagerProps>
             </div>
           )}
         </div>
+      ) : subTab === 'vendors' ? (
+        <AdminTravelVendorsTab
+          vendors={vendors}
+          isLoading={isLoadingVendors}
+          usdRate={usdRate}
+          onVendorsChange={setVendors}
+          onSyncConfigRefresh={() => {
+            api.getTravelConfig().then((cfg) => setConfig(cfg)).catch(() => {});
+          }}
+          onToast={onToast}
+        />
       ) : (
         /* TAB 2: ADMIN PACKAGES, VEHICLE TIERS, ADD-ONS & SERVICE CHARGES CONTROL */
         <div className="space-y-6">
