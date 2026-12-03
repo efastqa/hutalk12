@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import { EventItem, User } from '../types';
+import { EventItem, User, LifeHubSectionId } from '../types';
 export type { EventItem };
 import { VisitSriLankaSection } from './VisitSriLankaSection';
 import { SriLankaPrayerTimesWidget } from './SriLankaPrayerTimesWidget';
 import { SriLankaTravelBookingSection } from './SriLankaTravelBookingSection';
 import { HutaInSocietySection } from './HutaInSocietySection';
+import { LifeHubQuickStrip } from './LifeHubQuickStrip';
 import { FloatingWhatsAppButton } from './FloatingWhatsAppButton';
 import visitSriLankaIcon from '../assets/images/visit_srilanka_icon_3d_1794991123817.jpg';
 import hutaInColomboDaylightBg from '../assets/images/hot_news_colombo_daylight_1795079034857.jpg';
@@ -432,6 +433,7 @@ interface HutaInPageProps {
   initialVendorSector?: string;
   initialVendorRef?: string;
   onConsumeVendorLinkIntent?: () => void;
+  onOpenLifeHub?: (section: LifeHubSectionId) => void;
 }
 
 export const HutaInPage: React.FC<HutaInPageProps> = ({
@@ -452,6 +454,7 @@ export const HutaInPage: React.FC<HutaInPageProps> = ({
   initialVendorSector,
   initialVendorRef,
   onConsumeVendorLinkIntent,
+  onOpenLifeHub,
 }) => {
   const allEvents = events;
   const displaySpotlight = allEvents.filter((e) => e.isSpotlight);
@@ -853,12 +856,20 @@ export const HutaInPage: React.FC<HutaInPageProps> = ({
 
       {/* 3. "Society" Community Help & Proof Verification Hub (Society page only) */}
       {activeSectionTab === 'society' && (
-        <HutaInSocietySection
-          currentUser={currentUser}
-          isAdminLoggedIn={isAdminLoggedIn}
-          onToast={onToast}
-          onModalOpenChange={setIsSocietyModalOpen}
-        />
+        <>
+          <HutaInSocietySection
+            currentUser={currentUser}
+            isAdminLoggedIn={isAdminLoggedIn}
+            onToast={onToast}
+            onModalOpenChange={setIsSocietyModalOpen}
+          />
+          {onOpenLifeHub && (
+            <LifeHubQuickStrip
+              onOpenSection={onOpenLifeHub}
+              containerClassName="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 mt-6 sm:mt-8"
+            />
+          )}
+        </>
       )}
 
       {/* 4. Visit Sri Lanka & Travel Booking Sections */}

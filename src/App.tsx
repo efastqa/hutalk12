@@ -7,7 +7,6 @@ import { api } from './services/api';
 import { Navbar } from './components/Navbar';
 import { HeroSearch } from './components/HeroSearch';
 import { BuyerRequestsBoard, BuyerRequestsHomeStrip } from './components/BuyerRequestsBoard';
-import { LifeHubQuickStrip } from './components/LifeHubQuickStrip';
 import { CategoryGrid } from './components/CategoryGrid';
 import { PromoAdSlider } from './components/PromoAdSlider';
 import { ListingsSection } from './components/ListingsSection';
@@ -1724,9 +1723,6 @@ export default function App() {
               />
             </div>
 
-            {/* Sri Lanka Everyday Hubs Quick Launcher */}
-            <LifeHubQuickStrip onOpenSection={handleOpenLifeHub} />
-
             {/* HUTA IN Community & Events Hub Teaser Banner */}
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 my-6 sm:my-8">
               <div className="bg-[#111217] border border-[#2D2F39] rounded-3xl p-5 sm:p-8 text-white flex flex-col md:flex-row items-center justify-between gap-5 sm:gap-6 shadow-xl relative overflow-hidden">
@@ -1854,6 +1850,7 @@ export default function App() {
             onSelectCategory={(cat, query) => {
               handleSelectCategory(cat, query, true);
             }}
+            onOpenLifeHub={handleOpenLifeHub}
             onToast={showToast}
           />
         )}

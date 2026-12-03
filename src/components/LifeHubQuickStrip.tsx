@@ -12,6 +12,7 @@ import { LifeHubSectionId } from '../types';
 
 export interface LifeHubQuickStripProps {
   onOpenSection: (section: LifeHubSectionId) => void;
+  containerClassName?: string;
 }
 
 interface QuickHubTile {
@@ -74,11 +75,14 @@ const QUICK_HUB_TILES: QuickHubTile[] = [
   },
 ];
 
-export const LifeHubQuickStrip: React.FC<LifeHubQuickStripProps> = ({ onOpenSection }) => {
+export const LifeHubQuickStrip: React.FC<LifeHubQuickStripProps> = ({
+  onOpenSection,
+  containerClassName = 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 my-6 sm:my-8',
+}) => {
   return (
     <section
       aria-label="Sri Lanka Daily Services and Community Hubs"
-      className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 my-6 sm:my-8"
+      className={containerClassName}
     >
       <div className="bg-white dark:bg-[#151822] border border-gray-200/80 dark:border-white/10 rounded-3xl p-4 sm:p-6 shadow-xs transition-colors">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-4 sm:mb-5">
