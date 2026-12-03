@@ -29,7 +29,6 @@ import {
   ChevronRight,
   Smartphone,
   Download,
-  Facebook,
   Copy,
   Check,
   Lock,
@@ -38,7 +37,6 @@ import {
   Loader2,
 } from 'lucide-react';
 import { formatLKR } from './ListingsSection';
-import { FacebookFlyerModal } from './FacebookFlyerModal';
 import { api } from '../services/api';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -86,7 +84,6 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
   onToast,
 }) => {
   const [activeTab, setActiveTab] = useState<'myads' | 'favorites' | 'sellertips' | 'security'>('myads');
-  const [promoListing, setPromoListing] = useState<Listing | null>(null);
 
   // User 2FA & Security Settings State
   const [userTwoFactorEnabled, setUserTwoFactorEnabled] = useState<boolean>(
@@ -929,18 +926,6 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setPromoListing(item);
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#1877F2] bg-blue-50 hover:bg-[#1877F2] hover:text-white transition-all cursor-pointer shadow-2xs"
-                              title="Download photos or generate Facebook Promo Flyer"
-                            >
-                              <Facebook className="w-3.5 h-3.5 fill-current" />
-                              <span>Facebook Promo</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
                                 onEditListing(item);
                               }}
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-gray-700 bg-gray-100 hover:bg-[#FF5A36] hover:text-white transition-all cursor-pointer shadow-2xs"
@@ -1301,13 +1286,6 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
           </div>
         )}
       </div>
-
-      {/* Facebook Promo Flyer & Image Downloader Modal */}
-      <FacebookFlyerModal
-        listing={promoListing}
-        isOpen={Boolean(promoListing)}
-        onClose={() => setPromoListing(null)}
-      />
     </div>
   );
 };

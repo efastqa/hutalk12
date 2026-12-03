@@ -563,9 +563,9 @@ export const AdminReachAnalytics: React.FC<AdminReachAnalyticsProps> = ({
             <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center mb-2.5">
               <Share2 className="w-4 h-4" />
             </div>
-            <h4 className="font-bold text-white text-sm">WhatsApp & Facebook Flyers</h4>
+            <h4 className="font-bold text-white text-sm">Direct WhatsApp & Social Sharing</h4>
             <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-              Use the built-in printable Social Media Flyer Generator on any ad to share verified deal posters in buy/sell groups.
+              Share verified listing links and ad photos directly across WhatsApp chats, Facebook groups, and local buyer communities.
             </p>
           </div>
 

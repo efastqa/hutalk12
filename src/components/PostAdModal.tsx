@@ -27,7 +27,6 @@ import {
   Phone,
   Layers,
   Eye,
-  Facebook,
   Share2,
   Film,
   Video,
@@ -2716,24 +2715,6 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
                 <p className="text-[10px] text-gray-400 mt-1">
                   Your ad will be searchable across this district and islandwide.
                 </p>
-              </div>
-
-              {/* Post to Facebook & Social Media Marketing (Placed LAST IN right before submit) */}
-              <div className="bg-gradient-to-r from-blue-50/90 via-sky-50/60 to-indigo-50/60 border border-blue-200/90 rounded-2xl p-3.5 shadow-2xs">
-                <div className="flex items-start gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-[#1877F2] text-white flex items-center justify-center shrink-0 shadow-sm mt-0.5">
-                    <Facebook className="w-4 h-4 fill-current" />
-                  </div>
-                  <div className="flex-1 text-left">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-gray-900">Post to Facebook & Social Media Flyer</span>
-                      <span className="text-[9px] bg-[#1877F2] text-white font-extrabold px-1.5 py-0.2 rounded-sm">Included Free</span>
-                    </div>
-                    <p className="text-[11px] text-gray-600 mt-0.5 leading-snug">
-                      Your original 1st and 2nd photos, price, and location in <strong>{location}</strong> will be prepared into a high-resolution Facebook Promo Flyer to share instantly across Facebook Groups, Marketplace & WhatsApp Status.
-                    </p>
-                  </div>
-                </div>
               </div>
 
               {/* Admin Quality & Safety Notice */}

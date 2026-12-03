@@ -20,7 +20,6 @@ import {
   Camera,
   ArrowLeftRight,
   Download,
-  Facebook,
   Check,
   TrendingUp,
   Flag,
@@ -38,7 +37,6 @@ import {
 } from 'lucide-react';
 import { formatLKR } from './ListingsSection';
 import { downloadImage } from '../utils/downloadHelper';
-import { FacebookFlyerModal } from './FacebookFlyerModal';
 import { ReviewForm } from './ReviewForm';
 import { ReviewList } from './ReviewList';
 import { ReportModal } from './ReportModal';
@@ -92,7 +90,6 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
   const [activeIdx, setActiveIdx] = useState(0);
   const [isVideoActive, setIsVideoActive] = useState(false);
   const [isZoomOpen, setIsZoomOpen] = useState(false);
-  const [isFacebookFlyerOpen, setIsFacebookFlyerOpen] = useState(false);
   const [isDownloadingPhoto, setIsDownloadingPhoto] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [currentAvailability, setCurrentAvailability] = useState<'available' | 'reserved' | 'sold'>(
@@ -123,7 +120,6 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
     setActiveIdx(0);
     setIsVideoActive(Boolean(listing?.videoUrl && (!listing.images || listing.images.length === 0)));
     setIsZoomOpen(false);
-    setIsFacebookFlyerOpen(false);
     setIsReportModalOpen(false);
     setCurrentAvailability(listing?.availabilityStatus || 'available');
     setCurrentRating(listing?.sellerRating);
@@ -139,7 +135,7 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
       if (e.key === 'Escape') {
         if (isZoomOpen) {
           setIsZoomOpen(false);
-        } else if (!isFacebookFlyerOpen && !isReportModalOpen) {
+        } else if (!isReportModalOpen) {
           onClose();
         }
       } else if (isZoomOpen && gallery.length > 1) {
@@ -152,7 +148,7 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [listing, isZoomOpen, isFacebookFlyerOpen, isReportModalOpen, gallery.length, onClose]);
+  }, [listing, isZoomOpen, isReportModalOpen, gallery.length, onClose]);
 
   if (!listing) return null;
 
@@ -1450,34 +1446,6 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
                   </button>
                 </div>
               )}
-
-              {/* Post to Facebook & Social Media Promo Card */}
-              <div className="bg-gradient-to-r from-blue-50/90 via-sky-50/50 to-orange-50/40 dark:from-blue-950/30 dark:via-[#181B26] dark:to-[#181B26] border border-blue-200/80 dark:border-blue-500/30 rounded-2xl p-3.5 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-[#1877F2] text-white flex items-center justify-center shrink-0 shadow-xs">
-                    <Facebook className="w-4 h-4 fill-current" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-                      <span className="truncate">Facebook & Social Flyer</span>
-                      <span className="text-[10px] bg-[#1877F2] text-white font-extrabold px-1.5 py-0.5 rounded">
-                        HD
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
-                      Download photos & promo flyer
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsFacebookFlyerOpen(true)}
-                  className="shrink-0 inline-flex items-center gap-1.5 bg-white dark:bg-[#1E2230] hover:bg-gray-50 dark:hover:bg-[#282C3D] text-[#1877F2] dark:text-blue-400 border border-blue-200 dark:border-blue-500/30 text-xs font-bold py-2 px-3 rounded-xl shadow-2xs transition-all cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Get Flyer</span>
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -1514,18 +1482,6 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Download Photo</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsZoomOpen(false);
-                    setIsFacebookFlyerOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1877F2] hover:bg-[#166fe5] text-white text-xs font-bold transition-all cursor-pointer shadow-sm"
-                  title="Create Facebook Promo Flyer"
-                >
-                  <Facebook className="w-3.5 h-3.5 fill-current" />
-                  <span className="hidden sm:inline">Facebook Flyer</span>
                 </button>
                 <button
                   type="button"
@@ -1606,13 +1562,6 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
           </motion.div>
         )}
       </AnimatePresence>
-
-      {/* Facebook Promo Flyer & Image Downloader Modal */}
-      <FacebookFlyerModal
-        listing={listing}
-        isOpen={isFacebookFlyerOpen}
-        onClose={() => setIsFacebookFlyerOpen(false)}
-      />
 
       {/* Trust & Safety: Report Listing Modal */}
       <ReportModal
