@@ -73,7 +73,7 @@ const compressBannerImage = (file: File): Promise<string> => {
       img.onerror = reject;
       img.onload = () => {
         const canvas = document.createElement('canvas');
-        const maxDim = 1400; // High resolution for widescreen banners
+        const maxDim = 1200; // High resolution widescreen banner within Firestore doc size budget
         let { width, height } = img;
         if (width > maxDim || height > maxDim) {
           if (width > height) {
@@ -92,7 +92,7 @@ const compressBannerImage = (file: File): Promise<string> => {
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.85));
+        resolve(canvas.toDataURL('image/jpeg', 0.8));
       };
       img.src = e.target?.result as string;
     };
@@ -1020,7 +1020,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                   <div className="relative flex-1">
                     <input
-                      type="url"
+                      type="text"
                       value={evtImage}
                       onChange={(e) => setEvtImage(e.target.value)}
                       placeholder="Or paste banner image URL (https://...)"

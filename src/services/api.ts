@@ -2218,13 +2218,10 @@ For quick inquiries, call or send a message via WhatsApp!`;
   },
 
   // -------------------------------------------------------------
-  // Events & Community Spotlights (Shared Firestore)
+  // Events & Community Spotlights (Shared Firestore + Server Sync)
   // -------------------------------------------------------------
 
   async getEvents(params?: { category?: string; district?: string; spotlight?: boolean }): Promise<EventItem[]> {
-    let events: EventItem[] = [];
-
-    // Track deleted event IDs in localStorage so deleted events never resurrect
     const deletedIds: string[] = (() => {
       try {
         const raw = localStorage.getItem('huta_deleted_events');
@@ -2236,14 +2233,33 @@ For quick inquiries, call or send a message via WhatsApp!`;
 
     const hasInitialized = localStorage.getItem('huta_events_initialized') === 'true';
 
+    const getEventTimestamp = (ev: EventItem): number => {
+      if (ev.createdAt) {
+        const ts = Date.parse(ev.createdAt);
+        if (!Number.isNaN(ts)) return ts;
+      }
+      const idMatch = typeof ev.id === 'string' ? ev.id.match(/^evt_(\d+)/) : null;
+      if (idMatch) {
+        return Number(idMatch[1]) || 0;
+      }
+      return 0;
+    };
+
+    const sortEventsNewestFirst = (list: EventItem[]): EventItem[] => {
+      return [...list].sort((a, b) => getEventTimestamp(b) - getEventTimestamp(a));
+    };
+
+    const mergedMap = new Map<string, EventItem>();
+
+    // 1. Fetch from Cloud Firestore
     if (!isFirestoreQuotaActive()) {
       try {
         const snap = await getDocs(collection(db, 'events'));
         if (!snap.empty) {
           snap.forEach((d) => {
-            const item = d.data() as EventItem;
-            if (!deletedIds.includes(item.id)) {
-              events.push(item);
+            const item = { ...(d.data() as EventItem), id: (d.data() as EventItem)?.id || d.id };
+            if (item.id && !deletedIds.includes(item.id)) {
+              mergedMap.set(item.id, item);
             }
           });
         }
@@ -2252,13 +2268,35 @@ For quick inquiries, call or send a message via WhatsApp!`;
       }
     }
 
+    // 2. Fetch from Server API and merge any items missing from Firestore
+    try {
+      const res = await fetch(`${API_BASE}/events`);
+      if (res.ok) {
+        const remoteEvents: EventItem[] = await res.json();
+        if (Array.isArray(remoteEvents)) {
+          remoteEvents.forEach((ev) => {
+            if (ev?.id && !deletedIds.includes(ev.id) && !mergedMap.has(ev.id)) {
+              mergedMap.set(ev.id, ev);
+            }
+          });
+        }
+      }
+    } catch {
+      // ignore standalone failure
+    }
+
+    let events: EventItem[] = sortEventsNewestFirst(Array.from(mergedMap.values()));
+
+    // 3. LocalStorage fallback if both Firestore & API returned empty
     if (events.length === 0) {
       try {
-        const res = await fetch(`${API_BASE}/events`);
-        if (res.ok) {
-          const remoteEvents: EventItem[] = await res.json();
-          if (Array.isArray(remoteEvents)) {
-            events = remoteEvents.filter((e) => !deletedIds.includes(e.id));
+        const cachedRaw = localStorage.getItem('huta_events_cache');
+        if (cachedRaw) {
+          const parsed = JSON.parse(cachedRaw);
+          if (Array.isArray(parsed)) {
+            events = sortEventsNewestFirst(
+              parsed.filter((e: EventItem) => e?.id && !deletedIds.includes(e.id))
+            );
           }
         }
       } catch {
@@ -2266,7 +2304,7 @@ For quick inquiries, call or send a message via WhatsApp!`;
       }
     }
 
-    // Only seed the initial demo event on very first visit if user has never initialized or deleted
+    // 4. Only seed initial demo event on very first visit if nothing exists
     if (events.length === 0 && !hasInitialized && !deletedIds.includes('evt-colombo-motor-show')) {
       const defaultEvent: EventItem = {
         id: 'evt-colombo-motor-show',
@@ -2297,6 +2335,12 @@ For quick inquiries, call or send a message via WhatsApp!`;
       } catch {}
     }
 
+    try {
+      localStorage.setItem('huta_events_cache', JSON.stringify(events));
+    } catch {
+      // ignore storage quota errors
+    }
+
     let filtered = [...events];
     if (params?.spotlight) {
       filtered = filtered.filter((e) => e.isSpotlight);
@@ -2311,8 +2355,85 @@ For quick inquiries, call or send a message via WhatsApp!`;
     return filtered;
   },
 
+  subscribeToEvents(callback: (events: EventItem[]) => void): () => void {
+    const getDeletedIds = (): string[] => {
+      try {
+        const raw = localStorage.getItem('huta_deleted_events');
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    };
+
+    const getEventTimestamp = (ev: EventItem): number => {
+      if (ev.createdAt) {
+        const ts = Date.parse(ev.createdAt);
+        if (!Number.isNaN(ts)) return ts;
+      }
+      const idMatch = typeof ev.id === 'string' ? ev.id.match(/^evt_(\d+)/) : null;
+      return idMatch ? Number(idMatch[1]) || 0 : 0;
+    };
+
+    if (isFirestoreQuotaActive()) {
+      this.getEvents().then(callback).catch(() => {});
+      return () => {};
+    }
+
+    try {
+      const colRef = collection(db, 'events');
+      return onSnapshot(
+        colRef,
+        (snapshot) => {
+          const deletedIds = getDeletedIds();
+          const items: EventItem[] = [];
+          snapshot.forEach((docSnap) => {
+            const raw = docSnap.data() as EventItem;
+            const item: EventItem = { ...raw, id: raw?.id || docSnap.id };
+            if (item.id && !deletedIds.includes(item.id)) {
+              items.push(item);
+            }
+          });
+          if (items.length === 0) {
+            this.getEvents().then(callback).catch(() => {});
+            return;
+          }
+          items.sort((a, b) => getEventTimestamp(b) - getEventTimestamp(a));
+          try {
+            localStorage.setItem('huta_events_cache', JSON.stringify(items));
+          } catch {
+            // ignore
+          }
+          callback(items);
+        },
+        (error) => {
+          recordFirestoreError(error);
+          this.getEvents().then(callback).catch(() => {});
+        }
+      );
+    } catch {
+      this.getEvents().then(callback).catch(() => {});
+      return () => {};
+    }
+  },
+
   async createEvent(data: Partial<EventItem>): Promise<EventItem> {
     const id = data.id || `evt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    let eventImage =
+      String(data.image || '').trim() ||
+      'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&auto=format&fit=crop&q=80';
+
+    if (eventImage.startsWith('data:image/') && estimateJsonBytes(eventImage) > 720000) {
+      const steps: Array<{ maxDim: number; quality: number }> = [
+        { maxDim: 1100, quality: 0.72 },
+        { maxDim: 860, quality: 0.62 },
+        { maxDim: 640, quality: 0.5 },
+      ];
+      for (const step of steps) {
+        eventImage = await shrinkDataUrlInBrowser(eventImage, step.maxDim, step.quality);
+        if (estimateJsonBytes(eventImage) <= 720000) break;
+      }
+    }
+
     const newEvent: EventItem = {
       id,
       title: String(data.title || '').trim(),
@@ -2324,7 +2445,7 @@ For quick inquiries, call or send a message via WhatsApp!`;
       time: data.time || '10:00 AM - 06:00 PM',
       location: data.location || data.district || 'Colombo',
       venue: data.venue || 'Event Venue',
-      image: data.image || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&auto=format&fit=crop&q=80',
+      image: eventImage,
       badge: data.badge || 'Featured',
       price: data.price || 'Free Entry',
       isFree: Boolean(data.isFree),
@@ -2332,46 +2453,91 @@ For quick inquiries, call or send a message via WhatsApp!`;
       description: data.description || '',
       organizer: data.organizer || 'HUTA Community',
       isSpotlight: data.isSpotlight !== undefined ? Boolean(data.isSpotlight) : true,
+      createdAt: data.createdAt || new Date().toISOString(),
     };
 
+    let savedSomewhere = false;
+
     try {
-      await setDoc(doc(db, 'events', id), newEvent);
-    } catch {
-      // ignore
+      await setDoc(doc(db, 'events', id), sanitizeForFirestore(newEvent));
+      savedSomewhere = true;
+    } catch (err) {
+      recordFirestoreError(err);
     }
 
     try {
-      await fetch(`${API_BASE}/events`, {
+      const res = await fetch(`${API_BASE}/events`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newEvent),
       });
+      if (res.ok) {
+        savedSomewhere = true;
+      }
     } catch {
       // Standalone
+    }
+
+    try {
+      const cachedRaw = localStorage.getItem('huta_events_cache');
+      const existing: EventItem[] = cachedRaw ? JSON.parse(cachedRaw) : [];
+      const updatedCache = [newEvent, ...existing.filter((e) => e.id !== newEvent.id)];
+      localStorage.setItem('huta_events_cache', JSON.stringify(updatedCache));
+      localStorage.setItem('huta_events_initialized', 'true');
+    } catch {
+      // ignore
+    }
+
+    if (!savedSomewhere) {
+      throw new Error('Could not save event to server or cloud database. Please try a smaller image.');
     }
 
     return newEvent;
   },
 
   async updateEvent(id: string, data: Partial<EventItem>): Promise<EventItem> {
+    const payload: Partial<EventItem> = { ...data };
+    if (typeof payload.image === 'string' && payload.image.startsWith('data:image/') && estimateJsonBytes(payload.image) > 720000) {
+      const steps: Array<{ maxDim: number; quality: number }> = [
+        { maxDim: 1100, quality: 0.72 },
+        { maxDim: 860, quality: 0.62 },
+        { maxDim: 640, quality: 0.5 },
+      ];
+      for (const step of steps) {
+        payload.image = await shrinkDataUrlInBrowser(payload.image, step.maxDim, step.quality);
+        if (estimateJsonBytes(payload.image) <= 720000) break;
+      }
+    }
+
     try {
-      await setDoc(doc(db, 'events', id), data, { merge: true });
-    } catch {
-      // ignore
+      await setDoc(doc(db, 'events', id), sanitizeForFirestore(payload), { merge: true });
+    } catch (err) {
+      recordFirestoreError(err);
     }
 
     try {
       await fetch(`${API_BASE}/events/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: JSON.stringify(payload),
       });
     } catch {
       // Standalone
     }
 
+    try {
+      const cachedRaw = localStorage.getItem('huta_events_cache');
+      if (cachedRaw) {
+        const existing: EventItem[] = JSON.parse(cachedRaw);
+        const updatedCache = existing.map((e) => (e.id === id ? { ...e, ...payload } : e));
+        localStorage.setItem('huta_events_cache', JSON.stringify(updatedCache));
+      }
+    } catch {
+      // ignore
+    }
+
     const events = await this.getEvents();
-    return events.find((e) => e.id === id) || (data as EventItem);
+    return events.find((e) => e.id === id) || ({ ...payload, id } as EventItem);
   },
 
   async toggleSpotlightEvent(id: string): Promise<EventItem> {
@@ -2396,6 +2562,11 @@ For quick inquiries, call or send a message via WhatsApp!`;
         localStorage.setItem('huta_deleted_events', JSON.stringify(deleted));
       }
       localStorage.setItem('huta_events_initialized', 'true');
+      const cachedRaw = localStorage.getItem('huta_events_cache');
+      if (cachedRaw) {
+        const parsed: EventItem[] = JSON.parse(cachedRaw);
+        localStorage.setItem('huta_events_cache', JSON.stringify(parsed.filter((e) => e.id !== id)));
+      }
     } catch {
       // ignore
     }

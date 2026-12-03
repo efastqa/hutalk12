@@ -224,6 +224,7 @@ export interface EventItem {
   description: string;
   organizer: string;
   isSpotlight?: boolean;
+  createdAt?: string;
 }
 
 export type HeroAnimationType = 'slide' | 'fade' | 'pulse' | 'glow';

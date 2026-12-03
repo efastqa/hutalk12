@@ -208,6 +208,7 @@ interface EventItem {
   description: string;
   organizer: string;
   isSpotlight?: boolean;
+  createdAt?: string;
 }
 
 interface HeroAd {
@@ -3098,6 +3099,7 @@ async function startServer() {
   // POST /api/events
   app.post('/api/events', (req, res) => {
     const {
+      id: requestedId,
       title,
       category,
       district,
@@ -3114,15 +3116,21 @@ async function startServer() {
       attendees,
       description,
       organizer,
-      isSpotlight
+      isSpotlight,
+      createdAt,
     } = req.body;
 
     if (!title || !category || !venue) {
       return res.status(400).json({ error: 'Title, category, and venue are required.' });
     }
 
+    const safeId =
+      typeof requestedId === 'string' && /^[A-Za-z0-9_.:@-]{4,128}$/.test(requestedId.trim())
+        ? requestedId.trim()
+        : `evt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+
     const newEvent: EventItem = {
-      id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      id: safeId,
       title: String(title).trim(),
       category: String(category).trim(),
       district: district ? String(district).trim() : 'Colombo',
@@ -3140,9 +3148,15 @@ async function startServer() {
       description: description ? String(description).trim() : '',
       organizer: organizer ? String(organizer).trim() : 'HUTA Community',
       isSpotlight: isSpotlight !== undefined ? Boolean(isSpotlight) : true,
+      createdAt: typeof createdAt === 'string' && createdAt.trim() ? createdAt.trim() : new Date().toISOString(),
     };
 
-    eventsCache.unshift(newEvent);
+    const existingIdx = eventsCache.findIndex((e) => e.id === newEvent.id);
+    if (existingIdx !== -1) {
+      eventsCache[existingIdx] = newEvent;
+    } else {
+      eventsCache.unshift(newEvent);
+    }
     saveStoredEvents(eventsCache);
     res.status(201).json(newEvent);
   });
