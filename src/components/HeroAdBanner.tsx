@@ -343,7 +343,7 @@ export const HeroAdBanner: React.FC<HeroAdBannerProps> = ({
                     icon: Compass,
                     colorClass: 'text-teal-600 dark:text-teal-400',
                     hoverBorder: 'hover:border-teal-500/50',
-                    onClick: () => onOpenHutaIn?.('all'),
+                    onClick: () => onOpenHutaIn?.('travel'),
                   },
                   {
                     id: 'news',

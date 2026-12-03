@@ -425,6 +425,8 @@ interface HutaInPageProps {
   onOpenAdminTravelControl?: () => void;
   currentUser?: User | null;
   initialSectionFocus?: 'all' | 'society' | 'travel' | 'events';
+  sectionScrollNonce?: number;
+  onSectionFocusChange?: (focus: 'all' | 'society' | 'travel' | 'events') => void;
   onConsumeInitialSectionFocus?: () => void;
   initialOpenTravelVendorApply?: boolean;
   initialVendorSector?: string;
@@ -443,6 +445,8 @@ export const HutaInPage: React.FC<HutaInPageProps> = ({
   onOpenAdminTravelControl,
   currentUser,
   initialSectionFocus,
+  sectionScrollNonce = 0,
+  onSectionFocusChange,
   onConsumeInitialSectionFocus,
   initialOpenTravelVendorApply = false,
   initialVendorSector,
@@ -463,32 +467,42 @@ export const HutaInPage: React.FC<HutaInPageProps> = ({
   );
   const [isSocietyModalOpen, setIsSocietyModalOpen] = useState(false);
 
-  // Sync deep-link focus from Marketplace Hero / Hero Ads
+  const lastHandledScrollNonceRef = React.useRef<number>(-1);
+
+  // Sync deep-link focus from Navbar / Marketplace Hero / Hero Ads
   useEffect(() => {
     if (!initialSectionFocus) return;
+    const isInitialOrExternalJump =
+      lastHandledScrollNonceRef.current === -1 ||
+      lastHandledScrollNonceRef.current !== sectionScrollNonce;
+    if (!isInitialOrExternalJump) return;
+
+    lastHandledScrollNonceRef.current = sectionScrollNonce;
     setActiveSectionTab(initialSectionFocus);
     if (initialSectionFocus === 'society' || initialSectionFocus === 'travel' || initialSectionFocus === 'events') {
       const targetId =
         initialSectionFocus === 'society'
           ? 'huta-in-society-section'
           : initialSectionFocus === 'travel'
-          ? 'travel-booking-system-section'
+          ? 'visit-sri-lanka-prayer-top'
           : 'huta-in-tab-events';
       const timer = window.setTimeout(() => {
-        const el = document.getElementById(targetId);
+        const el =
+          document.getElementById(targetId) ||
+          (initialSectionFocus === 'travel' ? document.getElementById('visit-sri-lanka-section') : null);
         if (el) {
           el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
         if (onConsumeInitialSectionFocus) {
           onConsumeInitialSectionFocus();
         }
-      }, 90);
+      }, 110);
       return () => window.clearTimeout(timer);
     }
     if (onConsumeInitialSectionFocus) {
       onConsumeInitialSectionFocus();
     }
-  }, [initialSectionFocus, onConsumeInitialSectionFocus]);
+  }, [initialSectionFocus, sectionScrollNonce, onConsumeInitialSectionFocus]);
 
   // Multi-Changing Sri Lanka Hero Banner State
   const prefersReducedMotion = useReducedMotion();
@@ -645,6 +659,7 @@ export const HutaInPage: React.FC<HutaInPageProps> = ({
                 whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
                 onClick={() => {
                   setActiveSectionTab('society');
+                  onSectionFocusChange?.('society');
                   window.setTimeout(() => {
                     const el = document.getElementById('huta-in-society-section');
                     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -668,6 +683,7 @@ export const HutaInPage: React.FC<HutaInPageProps> = ({
                 whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
                 onClick={() => {
                   setActiveSectionTab('all');
+                  onSectionFocusChange?.('all');
                   window.setTimeout(() => {
                     const el = document.getElementById('travel-booking-system-section');
                     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -686,9 +702,12 @@ export const HutaInPage: React.FC<HutaInPageProps> = ({
                 whileHover={prefersReducedMotion ? undefined : { scale: 1.03, y: -1 }}
                 whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
                 onClick={() => {
-                  setActiveSectionTab('all');
+                  setActiveSectionTab('travel');
+                  onSectionFocusChange?.('travel');
                   window.setTimeout(() => {
-                    const el = document.getElementById('visit-sri-lanka-section');
+                    const el =
+                      document.getElementById('visit-sri-lanka-prayer-top') ||
+                      document.getElementById('visit-sri-lanka-section');
                     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }, 60);
                 }}
@@ -788,9 +807,6 @@ export const HutaInPage: React.FC<HutaInPageProps> = ({
         </div>
       </div>
 
-      {/* 2. Compact Live Sri Lanka Prayer Times Strip */}
-      <SriLankaPrayerTimesWidget />
-
       {/* HUTA IN Section Switcher Bar */}
       <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 mt-4 sm:mt-6">
         <div
@@ -815,7 +831,10 @@ export const HutaInPage: React.FC<HutaInPageProps> = ({
                 role="tab"
                 id={`huta-in-tab-${tab.id}`}
                 aria-selected={isSelected}
-                onClick={() => setActiveSectionTab(tab.id)}
+                onClick={() => {
+                  setActiveSectionTab(tab.id);
+                  onSectionFocusChange?.(tab.id);
+                }}
                 className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-2.5 min-h-[42px] rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
                   isSelected
                     ? tab.id === 'society'
@@ -832,8 +851,8 @@ export const HutaInPage: React.FC<HutaInPageProps> = ({
         </div>
       </div>
 
-      {/* 3. HUTA IN "Society" Community Help & Proof Verification Hub */}
-      {(activeSectionTab === 'all' || activeSectionTab === 'society') && (
+      {/* 3. "Society" Community Help & Proof Verification Hub (Society page only) */}
+      {activeSectionTab === 'society' && (
         <HutaInSocietySection
           currentUser={currentUser}
           isAdminLoggedIn={isAdminLoggedIn}
@@ -845,17 +864,26 @@ export const HutaInPage: React.FC<HutaInPageProps> = ({
       {/* 4. Visit Sri Lanka & Travel Booking Sections */}
       {(activeSectionTab === 'all' || activeSectionTab === 'travel') && (
         <>
-          <VisitSriLankaSection onSelectCategory={onSelectCategory} onToast={onToast} />
+          {/* Compact Live Sri Lanka Prayer Times Strip at Top of Visit Sri Lanka */}
+          <div id="visit-sri-lanka-prayer-top" className="scroll-mt-16 sm:scroll-mt-20">
+            <SriLankaPrayerTimesWidget />
+          </div>
 
-          <SriLankaTravelBookingSection
-            currentUser={currentUser}
-            isAdminLoggedIn={isAdminLoggedIn}
-            initialOpenVendorModal={initialOpenTravelVendorApply}
-            initialVendorSector={initialVendorSector}
-            initialVendorRef={initialVendorRef}
-            onConsumeVendorLinkIntent={onConsumeVendorLinkIntent}
-            onOpenAdminTravelControl={onOpenAdminTravelControl}
+          <VisitSriLankaSection
+            onSelectCategory={onSelectCategory}
             onToast={onToast}
+            travelBookingSection={
+              <SriLankaTravelBookingSection
+                currentUser={currentUser}
+                isAdminLoggedIn={isAdminLoggedIn}
+                initialOpenVendorModal={initialOpenTravelVendorApply}
+                initialVendorSector={initialVendorSector}
+                initialVendorRef={initialVendorRef}
+                onConsumeVendorLinkIntent={onConsumeVendorLinkIntent}
+                onOpenAdminTravelControl={onOpenAdminTravelControl}
+                onToast={onToast}
+              />
+            }
           />
         </>
       )}

@@ -418,7 +418,7 @@ export const SriLankaTravelBookingSection: React.FC<SriLankaTravelBookingSection
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.06 }}
       transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-      className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 mt-8 sm:mt-10"
+      className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 mt-8 sm:mt-10 scroll-mt-16 sm:scroll-mt-20"
     >
       <div className="bg-white dark:bg-[#151822] rounded-2xl sm:rounded-3xl shadow-xl border border-gray-100 dark:border-[#252836] overflow-hidden">
         {/* Top Navy Header Strip */}

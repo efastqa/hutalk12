@@ -767,7 +767,7 @@ export const HutaInSocietySection: React.FC<HutaInSocietySectionProps> = ({
     <section
       id="huta-in-society-section"
       aria-labelledby="society-heading"
-      className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 mt-6 sm:mt-8"
+      className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 mt-6 sm:mt-8 scroll-mt-16 sm:scroll-mt-20"
     >
       <div className="bg-white dark:bg-[#151822] rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-xl border border-gray-200/80 dark:border-[#252836] space-y-6">
         {/* Header & Primary Call to Action */}

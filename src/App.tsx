@@ -131,6 +131,7 @@ export default function App() {
   const [hutaInFocus, setHutaInFocus] = useState<'all' | 'society' | 'travel' | 'events' | undefined>(
     () => initialRoute.hutaInFocus
   );
+  const [hutaInScrollNonce, setHutaInScrollNonce] = useState<number>(0);
   const [travelVendorApply, setTravelVendorApply] = useState<boolean>(
     () => Boolean(initialRoute.travelVendorApply)
   );
@@ -139,6 +140,9 @@ export default function App() {
   );
   const [travelVendorRef, setTravelVendorRef] = useState<string | undefined>(
     () => initialRoute.travelVendorRef
+  );
+  const [eStoreRegister, setEStoreRegister] = useState<boolean>(
+    () => Boolean(initialRoute.eStoreRegister)
   );
   const [lifeHubFocus, setLifeHubFocus] = useState<LifeHubSectionId>(
     () => initialRoute.lifeHubFocus || 'boardings'
@@ -319,8 +323,14 @@ export default function App() {
           url.hostname.startsWith('admin.') ? url.pathname : '/nashan';
       } else if (selectedListing) {
         targetPath = buildListingSeoPath(selectedListing);
-      } else if (currentTab === 'estore' && targetEStoreForView) {
-        targetPath = buildEStoreSeoPath(targetEStoreForView);
+      } else if (currentTab === 'estore') {
+        if (targetEStoreForView) {
+          targetPath = buildEStoreSeoPath(targetEStoreForView);
+        } else if (eStoreRegister) {
+          targetPath = '/estore-register';
+        } else {
+          targetPath = buildTabSeoPath('estore');
+        }
       } else if (currentTab === 'huta_in') {
         targetPath = travelVendorApply
           ? '/travel-partner-apply'
@@ -341,6 +351,9 @@ export default function App() {
       url.searchParams.delete('category');
       url.searchParams.delete('district');
       url.searchParams.delete('location');
+      if (!eStoreRegister) {
+        url.searchParams.delete('register');
+      }
       if (!travelVendorApply) {
         url.searchParams.delete('vendor_apply');
         url.searchParams.delete('sector');
@@ -362,6 +375,7 @@ export default function App() {
     selectedCategory,
     selectedListing,
     targetEStoreForView,
+    eStoreRegister,
     hutaInFocus,
     travelVendorApply,
     lifeHubFocus,
@@ -400,6 +414,7 @@ export default function App() {
         setTravelVendorApply(Boolean(parsed.travelVendorApply));
         setTravelVendorSector(parsed.travelVendorSector);
         setTravelVendorRef(parsed.travelVendorRef);
+        setEStoreRegister(Boolean(parsed.eStoreRegister));
         if (parsed.lifeHubFocus) {
           setLifeHubFocus(parsed.lifeHubFocus);
         }
@@ -1025,6 +1040,7 @@ export default function App() {
         storeId: targetEStoreForView?.id,
         hutaInFocus,
         lifeHubFocus,
+        eStoreRegister,
       };
       const payload = buildSeoMetaPayload({
         origin,
@@ -1045,6 +1061,7 @@ export default function App() {
     selectedCategory,
     selectedListing,
     targetEStoreForView,
+    eStoreRegister,
     hutaInFocus,
     lifeHubFocus,
     filteredListings,
@@ -1485,11 +1502,13 @@ export default function App() {
           onOpenAppStore={() => setIsAppStoreOpen(true)}
           onOpenVisitSriLanka={() => {
             setHutaInFocus('travel');
+            setHutaInScrollNonce((n) => n + 1);
             setCurrentTab('huta_in');
           }}
           isVisitSriLankaActive={currentTab === 'huta_in' && hutaInFocus === 'travel'}
           onOpenSociety={() => {
             setHutaInFocus('society');
+            setHutaInScrollNonce((n) => n + 1);
             setCurrentTab('huta_in');
           }}
           isSocietyActive={currentTab === 'huta_in' && hutaInFocus === 'society'}
@@ -1540,6 +1559,7 @@ export default function App() {
               }}
               onOpenHutaIn={(focus) => {
                 setHutaInFocus(focus || 'all');
+                setHutaInScrollNonce((n) => n + 1);
                 setCurrentTab('huta_in');
               }}
               onOpenDonate={() => setCurrentTab('donate')}
@@ -1794,12 +1814,17 @@ export default function App() {
           <EStorePage
             stores={eStores}
             onStoresChange={setEStores}
-            onBackToMarketplace={() => setCurrentTab('marketplace')}
+            onBackToMarketplace={() => {
+              setEStoreRegister(false);
+              setCurrentTab('marketplace');
+            }}
             onToast={showToast}
             currentUser={currentUser}
             initialSelectedStore={targetEStoreForView}
             onSelectedStoreChange={handleSelectedStoreChange}
             isAdminLoggedIn={isAdminLoggedIn}
+            initialOpenRegisterModal={eStoreRegister}
+            onConsumeRegisterModal={() => setEStoreRegister(false)}
           />
         )}
 
@@ -1809,7 +1834,8 @@ export default function App() {
             currentUser={currentUser}
             isAdminLoggedIn={isAdminLoggedIn}
             initialSectionFocus={hutaInFocus}
-            onConsumeInitialSectionFocus={() => setHutaInFocus(undefined)}
+            sectionScrollNonce={hutaInScrollNonce}
+            onSectionFocusChange={setHutaInFocus}
             initialOpenTravelVendorApply={travelVendorApply}
             initialVendorSector={travelVendorSector}
             initialVendorRef={travelVendorRef}

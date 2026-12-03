@@ -342,6 +342,8 @@ interface EStorePageProps {
   initialSelectedStore?: EStore | null;
   onSelectedStoreChange?: (store: EStore | null) => void;
   isAdminLoggedIn?: boolean;
+  initialOpenRegisterModal?: boolean;
+  onConsumeRegisterModal?: () => void;
 }
 
 export function formatLKR(amount: number): string {
@@ -561,6 +563,8 @@ export const EStorePage: React.FC<EStorePageProps> = ({
   initialSelectedStore = null,
   onSelectedStoreChange,
   isAdminLoggedIn = false,
+  initialOpenRegisterModal = false,
+  onConsumeRegisterModal,
 }) => {
   // Check admin access
   const hasAdminPrivileges =
@@ -795,13 +799,32 @@ export const EStorePage: React.FC<EStorePageProps> = ({
     }
   }, [selectedStore, onSelectedStoreChange]);
 
-  // Auto-open modal or store from clean URL (/estore/:slug--id or ?store=123)
+  const handleCloseRegisterModal = () => {
+    setIsRegisterModalOpen(false);
+    onConsumeRegisterModal?.();
+    if (window.location.hash === '#register') {
+      try {
+        window.history.replaceState({}, '', `${window.location.pathname}${window.location.search}`);
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  // Auto-open registration modal when accessed via direct merchant registration link
+  useEffect(() => {
+    if (initialOpenRegisterModal) {
+      setIsRegisterModalOpen(true);
+    }
+  }, [initialOpenRegisterModal]);
+
+  // Auto-open modal or store from clean URL (/estore/:slug--id or ?store=123 or #register)
   useEffect(() => {
     try {
-      if (window.location.hash === '#register') {
+      const parsed = parseSeoRoute(window.location.pathname, window.location.search);
+      if (window.location.hash === '#register' || parsed.eStoreRegister) {
         setIsRegisterModalOpen(true);
       }
-      const parsed = parseSeoRoute(window.location.pathname, window.location.search);
       if (parsed.storeId) {
         const match = stores.find((s) => s.id === parsed.storeId);
         if (match) setSelectedStore(match);
@@ -1078,6 +1101,14 @@ export const EStorePage: React.FC<EStorePageProps> = ({
       }
       onStoresChange([newStore, ...stores]);
       setIsRegisterModalOpen(false);
+      onConsumeRegisterModal?.();
+      if (window.location.hash === '#register') {
+        try {
+          window.history.replaceState({}, '', `${window.location.pathname}${window.location.search}`);
+        } catch {
+          // ignore
+        }
+      }
       setSelectedStore(newStore);
       onToast(`E-Store "${newStore.storeName}" registered successfully! 🎉`, 'success');
 
@@ -1356,12 +1387,14 @@ export const EStorePage: React.FC<EStorePageProps> = ({
               className="absolute top-[13.5%] left-[8%] w-[14%] h-[9%] rounded-xl hover:bg-white/10 active:scale-95 transition-all cursor-pointer focus:outline-none z-20"
             />
 
-            {/* 2. Register Store button hotspot (top right) */}
-            <button
-              type="button"
-              onClick={() => setIsRegisterModalOpen(true)}
-              title="Register Your Store"
-              className="absolute top-[13.5%] left-[82.5%] w-[14.5%] h-[9.5%] rounded-full hover:brightness-110 active:scale-95 transition-all cursor-pointer focus:outline-none z-20"
+            {/* 2. Cover mask over legacy baked Register button (top right) so registration is invite-link only */}
+            <div
+              aria-hidden="true"
+              className="absolute top-[11%] left-[81%] w-[18%] h-[15%] rounded-2xl pointer-events-none z-10 backdrop-blur-md"
+              style={{
+                background:
+                  'radial-gradient(ellipse at center, rgba(13, 21, 35, 0.96) 55%, rgba(13, 21, 35, 0.8) 80%, rgba(13, 21, 35, 0) 100%)',
+              }}
             />
 
             {/* 3. Live Search Input directly in the search bar */}
@@ -1459,15 +1492,6 @@ export const EStorePage: React.FC<EStorePageProps> = ({
                       {cartItems.reduce((a, b) => a + b.quantity, 0)}
                     </span>
                   )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setIsRegisterModalOpen(true)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black text-xs shadow-sm active:scale-95 transition-all cursor-pointer"
-                >
-                  <PlusCircle className="w-3.5 h-3.5" />
-                  <span>+ Register Store</span>
                 </button>
               </div>
             </div>
@@ -2025,11 +2049,11 @@ export const EStorePage: React.FC<EStorePageProps> = ({
                 </h3>
                 <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto leading-relaxed">
                   {stores.length === 0
-                    ? 'Default sample ads have been removed. If you have an online website in Sri Lanka, click below to register your store and start adding your products!'
-                    : 'Try selecting a different district, clearing filters, or register your own store in this category.'}
+                    ? 'Verified Sri Lankan online stores and direct merchant catalogs will appear here once published.'
+                    : 'Try selecting a different district or clearing your active filters.'}
                 </p>
-                <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-                  {stores.length > 0 && (
+                {stores.length > 0 && (
+                  <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
                     <button
                       type="button"
                       onClick={handleResetFilters}
@@ -2037,16 +2061,8 @@ export const EStorePage: React.FC<EStorePageProps> = ({
                     >
                       Clear Filters
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setIsRegisterModalOpen(true)}
-                    className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-md cursor-pointer flex items-center gap-2"
-                  >
-                    <PlusCircle className="w-4 h-4" />
-                    <span>+ Register Your E-Store & Add Items</span>
-                  </button>
-                </div>
+                  </div>
+                )}
               </div>
             ) : gridDensity === 'comfortable' ? (
               /* ======================================================== */
@@ -3049,7 +3065,7 @@ export const EStorePage: React.FC<EStorePageProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsRegisterModalOpen(false)}
+                  onClick={handleCloseRegisterModal}
                   className="w-8 h-8 rounded-full bg-black/20 hover:bg-black/40 flex items-center justify-center text-white cursor-pointer"
                 >
                   ✕
@@ -3254,7 +3270,7 @@ export const EStorePage: React.FC<EStorePageProps> = ({
                 <div className="pt-2 flex items-center justify-end gap-3 border-t border-gray-100 dark:border-[#252836]">
                   <button
                     type="button"
-                    onClick={() => setIsRegisterModalOpen(false)}
+                    onClick={handleCloseRegisterModal}
                     className="px-4 py-2.5 rounded-xl text-gray-600 dark:text-gray-400 font-bold hover:bg-gray-100 dark:hover:bg-[#1E2230] cursor-pointer"
                   >
                     Cancel

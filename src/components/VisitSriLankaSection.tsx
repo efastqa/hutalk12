@@ -558,11 +558,13 @@ type SacredFilter = 'all' | 'mosque' | 'buddhist' | 'hindu' | 'church';
 interface VisitSriLankaSectionProps {
   onSelectCategory?: (category: string, searchKeyword?: string) => void;
   onToast?: (msg: string, type?: 'success' | 'error' | 'info') => void;
+  travelBookingSection?: React.ReactNode;
 }
 
 export const VisitSriLankaSection: React.FC<VisitSriLankaSectionProps> = ({
   onSelectCategory,
   onToast,
+  travelBookingSection,
 }) => {
   const [activeChapterId, setActiveChapterId] = useState<SriLankaChapterId>('colombo');
   const [activePhotoIndex, setActivePhotoIndex] = useState<number>(0);
@@ -641,13 +643,13 @@ export const VisitSriLankaSection: React.FC<VisitSriLankaSectionProps> = ({
   return (
     <motion.section
       id="visit-sri-lanka-section"
-      initial={{ opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.05 }}
-      transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-      className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 mt-6 sm:mt-8"
+      initial={false}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+      className="mt-3 sm:mt-4 scroll-mt-16 sm:scroll-mt-20"
       aria-label="Visit Sri Lanka Island Guide"
     >
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8">
       <div className="bg-white dark:bg-[#11141D] rounded-2xl sm:rounded-3xl shadow-xl border border-gray-200/80 dark:border-slate-800 overflow-hidden transition-colors">
         {/* Top Modern Tech Header Banner */}
         <div className="relative bg-gradient-to-br from-[#070B14] via-[#0E1628] to-[#081C24] text-white px-3.5 py-4 sm:px-8 sm:py-7 border-b border-white/10 overflow-hidden">
@@ -1274,9 +1276,18 @@ export const VisitSriLankaSection: React.FC<VisitSriLankaSectionProps> = ({
               </motion.div>
             </AnimatePresence>
           </div>
+        </div>
+      </div>
+      </div>
 
+      {/* SRI LANKA TRAVEL & TOURISM BOOKING (directly below Visit Sri Lanka) */}
+      {travelBookingSection}
+
+      {/* Lower Island Guide: All About Sri Lanka, Smart Island Trip Planner & Discovery Hub */}
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 mt-6 sm:mt-8">
+        <div className="bg-white dark:bg-[#11141D] rounded-2xl sm:rounded-3xl shadow-xl border border-gray-200/80 dark:border-slate-800 p-4 sm:p-8 transition-colors">
           {/* All About Sri Lanka — Modern Interactive Island Dossier */}
-          <div className="mt-6 sm:mt-8 rounded-2xl border border-gray-200 dark:border-slate-800 bg-gray-50/80 dark:bg-[#0E131F] p-3.5 sm:p-6">
+          <div className="rounded-2xl border border-gray-200 dark:border-slate-800 bg-gray-50/80 dark:bg-[#0E131F] p-3.5 sm:p-6">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-gray-200 dark:border-slate-800">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl overflow-hidden border border-cyan-500/40 shrink-0">

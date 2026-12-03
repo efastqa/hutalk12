@@ -9,7 +9,7 @@ import { EStore } from '../types';
 interface ExploreMoreEStoresBannerProps {
   stores: EStore[];
   onExploreEStores: () => void;
-  onRegisterStore: () => void;
+  onRegisterStore?: () => void;
   onOpenStore: (store: EStore) => void;
 }
 
@@ -48,7 +48,7 @@ export const ExploreMoreEStoresBanner: React.FC<ExploreMoreEStoresBannerProps> =
         {/* Right: One-Line Actions (Opens in new tab) */}
         <div className="relative z-10 flex items-center gap-2 shrink-0">
           <a
-            href="?tab=estore"
+            href="/estores"
             target="_blank"
             rel="noopener noreferrer"
             title="Explore Sri Lankan E-Stores in New Tab"
@@ -60,7 +60,7 @@ export const ExploreMoreEStoresBanner: React.FC<ExploreMoreEStoresBannerProps> =
           </a>
 
           <a
-            href="?tab=estore#register"
+            href="/estore-register"
             target="_blank"
             rel="noopener noreferrer"
             title="Register your Sri Lankan online store in New Tab"

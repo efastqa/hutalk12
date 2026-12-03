@@ -223,6 +223,7 @@ export interface ParsedSeoRoute {
   travelVendorApply?: boolean;
   travelVendorSector?: string;
   travelVendorRef?: string;
+  eStoreRegister?: boolean;
 }
 
 export function parseSeoRoute(pathname: string, search: string = ''): ParsedSeoRoute {
@@ -252,8 +253,24 @@ export function parseSeoRoute(pathname: string, search: string = ''): ParsedSeoR
   }
 
   // 4. Named clean pillar routes
+  if (
+    lowerPath === '/estore-register' ||
+    lowerPath === '/e-store-register' ||
+    lowerPath === '/estores-register' ||
+    lowerPath === '/estore-merchant-apply' ||
+    lowerPath === '/estore-merchant-register'
+  ) {
+    return {
+      tab: 'estore',
+      eStoreRegister: true,
+    };
+  }
   if (lowerPath === '/estores' || lowerPath === '/estore' || lowerPath === '/e-stores') {
-    return { tab: 'estore', storeId: params.get('store') || undefined };
+    return {
+      tab: 'estore',
+      storeId: params.get('store') || undefined,
+      eStoreRegister: params.get('register') === '1',
+    };
   }
   if (
     lowerPath === '/travel-partner-apply' ||
@@ -340,7 +357,13 @@ export function parseSeoRoute(pathname: string, search: string = ''): ParsedSeoR
   const catParam = params.get('category') || undefined;
   const distParam = params.get('district') || params.get('location') || undefined;
 
-  if (tabParam === 'estore') return { tab: 'estore', storeId: storeParam };
+  if (tabParam === 'estore') {
+    return {
+      tab: 'estore',
+      storeId: storeParam,
+      eStoreRegister: params.get('register') === '1',
+    };
+  }
   if (tabParam === 'huta_in') {
     const secParam = params.get('section');
     return {
@@ -557,6 +580,23 @@ export function buildSeoMetaPayload(options: {
 
   // 3. Dedicated Tab Routes
   if (route.tab === 'estore') {
+    if (route.eStoreRegister) {
+      return {
+        title: 'E-Store Merchant Registration | HUTA.LK',
+        description:
+          'Register your Sri Lankan online store & product catalog directly on HUTA.LK E-Stores.',
+        canonicalUrl: `${origin}/estore-register`,
+        ogType: 'website',
+        ogImage: `${origin}${DEFAULT_SEO_OG_IMAGE}`,
+        robots: 'noindex, nofollow',
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: 'E-Store Merchant Registration — HUTA.LK',
+          url: `${origin}/estore-register`,
+        },
+      };
+    }
     const count = options.storesCount ?? 0;
     return {
       title: 'Sri Lanka E-Stores & Verified Online Shops | HUTA.LK',
