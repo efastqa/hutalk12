@@ -40,6 +40,7 @@ import {
   User,
 } from '../types';
 import { api } from '../services/api';
+import societyCommunityBg from '../assets/images/society_community_relief_bg_1796298978791.jpg';
 
 interface HutaInSocietySectionProps {
   currentUser?: User | null;
@@ -769,9 +770,21 @@ export const HutaInSocietySection: React.FC<HutaInSocietySectionProps> = ({
       aria-labelledby="society-heading"
       className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 mt-6 sm:mt-8 scroll-mt-16 sm:scroll-mt-20"
     >
-      <div className="bg-white dark:bg-[#151822] rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-xl border border-gray-200/80 dark:border-[#252836] space-y-6">
+      <div className="relative overflow-hidden bg-[#FBF9F5] dark:bg-[#121622] rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-xl border border-stone-200/80 dark:border-[#252836]">
+        {/* Matching Sri Lanka Community Courtyard Background Image + Contrast Scrim */}
+        <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none overflow-hidden">
+          <img
+            src={societyCommunityBg}
+            alt=""
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover object-center opacity-55 dark:opacity-35 scale-[1.02]"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/75 via-white/85 to-[#FBF9F5]/92 dark:from-[#0E131F]/80 dark:via-[#151822]/88 dark:to-[#121622]/94 backdrop-blur-[2px]" />
+        </div>
+
+        <div className="relative z-10 space-y-6">
         {/* Header & Primary Call to Action */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-gray-100 dark:border-[#252836]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-gray-200/70 dark:border-white/10">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <div className="w-10 h-10 rounded-2xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200/80 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
@@ -824,19 +837,19 @@ export const HutaInSocietySection: React.FC<HutaInSocietySectionProps> = ({
         {/* Summary Metrics & Quick Launch Strip */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4">
           <div className="md:col-span-5 grid grid-cols-3 gap-2.5">
-            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-50 dark:bg-[#1B1F2E] border border-gray-200/80 dark:border-[#2A2F42]">
+            <div className="p-3 sm:p-3.5 rounded-2xl bg-white/80 dark:bg-[#1B1F2E]/80 backdrop-blur-md border border-white/90 dark:border-[#2A2F42] shadow-2xs">
               <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">Open Appeals</div>
               <div className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white mt-0.5 tabular-nums">
                 {stats.activeCount}
               </div>
             </div>
-            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-50 dark:bg-[#1B1F2E] border border-gray-200/80 dark:border-[#2A2F42]">
+            <div className="p-3 sm:p-3.5 rounded-2xl bg-white/80 dark:bg-[#1B1F2E]/80 backdrop-blur-md border border-white/90 dark:border-[#2A2F42] shadow-2xs">
               <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">With Proof Docs</div>
               <div className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">
                 {stats.withProofCount}
               </div>
             </div>
-            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-50 dark:bg-[#1B1F2E] border border-gray-200/80 dark:border-[#2A2F42]">
+            <div className="p-3 sm:p-3.5 rounded-2xl bg-white/80 dark:bg-[#1B1F2E]/80 backdrop-blur-md border border-white/90 dark:border-[#2A2F42] shadow-2xs">
               <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">Help Offers</div>
               <div className="text-xl sm:text-2xl font-black text-[#FF5A36] mt-0.5 tabular-nums">
                 {stats.totalOffers}
@@ -844,7 +857,7 @@ export const HutaInSocietySection: React.FC<HutaInSocietySectionProps> = ({
             </div>
           </div>
 
-          <div className="md:col-span-7 p-3 sm:p-4 rounded-2xl bg-slate-50 dark:bg-[#1B1F2E] border border-gray-200/80 dark:border-[#2A2F42] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="md:col-span-7 p-3 sm:p-4 rounded-2xl bg-white/80 dark:bg-[#1B1F2E]/80 backdrop-blur-md border border-white/90 dark:border-[#2A2F42] shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-0.5">
               <div className="text-xs font-extrabold text-gray-900 dark:text-white flex items-center gap-1.5">
                 <FileCheck2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -893,7 +906,7 @@ export const HutaInSocietySection: React.FC<HutaInSocietySectionProps> = ({
                   className={`px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
                     isActive
                       ? 'bg-[#0A2540] dark:bg-white text-white dark:text-gray-900 shadow-sm'
-                      : 'bg-gray-100 dark:bg-[#1E2230] text-gray-600 dark:text-gray-300 hover:bg-gray-200/70 dark:hover:bg-[#262B3D]'
+                      : 'bg-white/80 dark:bg-[#1E2230]/85 backdrop-blur-sm border border-gray-200/70 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-white dark:hover:bg-[#262B3D]'
                   }`}
                 >
                   {cat}
@@ -910,7 +923,7 @@ export const HutaInSocietySection: React.FC<HutaInSocietySectionProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by condition, school, town, name, or items needed..."
-                className="w-full pl-10 pr-8 py-2.5 min-h-[42px] rounded-xl bg-gray-50 dark:bg-[#1B1F2E] border border-gray-200 dark:border-[#2A2F42] text-xs sm:text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:border-[#FF5A36] outline-none"
+                className="w-full pl-10 pr-8 py-2.5 min-h-[42px] rounded-xl bg-white/85 dark:bg-[#1B1F2E]/85 backdrop-blur-sm border border-gray-200/90 dark:border-[#2A2F42] text-xs sm:text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:border-[#FF5A36] outline-none"
               />
               {searchQuery && (
                 <button
@@ -929,7 +942,7 @@ export const HutaInSocietySection: React.FC<HutaInSocietySectionProps> = ({
                 aria-label="Filter by Sri Lanka district"
                 value={districtFilter}
                 onChange={(e) => setDistrictFilter(e.target.value)}
-                className="w-full px-3 py-2.5 min-h-[42px] rounded-xl bg-gray-50 dark:bg-[#1B1F2E] border border-gray-200 dark:border-[#2A2F42] text-xs sm:text-sm text-gray-900 dark:text-white outline-none focus:border-[#FF5A36]"
+                className="w-full px-3 py-2.5 min-h-[42px] rounded-xl bg-white/85 dark:bg-[#1B1F2E]/85 backdrop-blur-sm border border-gray-200/90 dark:border-[#2A2F42] text-xs sm:text-sm text-gray-900 dark:text-white outline-none focus:border-[#FF5A36]"
               >
                 {SRI_LANKA_DISTRICTS.map((dist) => (
                   <option key={dist} value={dist} className="bg-white dark:bg-[#181920]">
@@ -944,7 +957,7 @@ export const HutaInSocietySection: React.FC<HutaInSocietySectionProps> = ({
                 aria-label="Filter by appeal status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as 'active' | 'all' | 'fulfilled')}
-                className="w-full px-3 py-2.5 min-h-[42px] rounded-xl bg-gray-50 dark:bg-[#1B1F2E] border border-gray-200 dark:border-[#2A2F42] text-xs sm:text-sm text-gray-900 dark:text-white outline-none focus:border-[#FF5A36]"
+                className="w-full px-3 py-2.5 min-h-[42px] rounded-xl bg-white/85 dark:bg-[#1B1F2E]/85 backdrop-blur-sm border border-gray-200/90 dark:border-[#2A2F42] text-xs sm:text-sm text-gray-900 dark:text-white outline-none focus:border-[#FF5A36]"
               >
                 <option value="active" className="bg-white dark:bg-[#181920]">Open Appeals</option>
                 <option value="all" className="bg-white dark:bg-[#181920]">All Appeals</option>
@@ -959,7 +972,7 @@ export const HutaInSocietySection: React.FC<HutaInSocietySectionProps> = ({
                 className={`w-full px-3 py-2.5 min-h-[42px] rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                   proofOnly
                     ? 'bg-emerald-600 border-emerald-600 text-white'
-                    : 'bg-gray-50 dark:bg-[#1B1F2E] border-gray-200 dark:border-[#2A2F42] text-gray-700 dark:text-gray-300 hover:border-emerald-500'
+                    : 'bg-white/85 dark:bg-[#1B1F2E]/85 backdrop-blur-sm border-gray-200/90 dark:border-[#2A2F42] text-gray-700 dark:text-gray-300 hover:border-emerald-500'
                 }`}
               >
                 <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
@@ -975,12 +988,12 @@ export const HutaInSocietySection: React.FC<HutaInSocietySectionProps> = ({
             {[1, 2, 3].map((idx) => (
               <div
                 key={idx}
-                className="h-72 rounded-2xl bg-gray-100 dark:bg-[#1B1F2E] animate-pulse border border-gray-200/60 dark:border-[#252836]"
+                className="h-72 rounded-2xl bg-gray-100/80 dark:bg-[#1B1F2E]/80 animate-pulse border border-gray-200/60 dark:border-[#252836]"
               />
             ))}
           </div>
         ) : filteredRequests.length === 0 ? (
-          <div className="rounded-2xl bg-slate-50 dark:bg-[#11141D] border border-dashed border-gray-300 dark:border-[#2A2F42] p-8 sm:p-10 text-center space-y-4">
+          <div className="rounded-2xl bg-white/75 dark:bg-[#11141D]/80 backdrop-blur-md border border-dashed border-gray-300/90 dark:border-[#2A2F42] p-8 sm:p-10 text-center space-y-4 shadow-2xs">
             <div className="w-12 h-12 rounded-2xl bg-rose-100/80 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
               <HeartHandshake className="w-6 h-6" />
             </div>
@@ -1218,6 +1231,7 @@ export const HutaInSocietySection: React.FC<HutaInSocietySectionProps> = ({
             })}
           </div>
         )}
+        </div>
       </div>
 
       {/* Appeal Detail + Proof Gallery + Offer Help Modal */}
