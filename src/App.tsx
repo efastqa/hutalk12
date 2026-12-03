@@ -996,6 +996,18 @@ export default function App() {
             itemTitle.includes('bird')
           );
         }
+        if (catLower === 'antique') {
+          return (
+            itemCat.includes('antique') ||
+            itemCat.includes('collectible') ||
+            itemTitle.includes('antique') ||
+            itemTitle.includes('vintage') ||
+            itemTitle.includes('heirloom') ||
+            itemTitle.includes('gramophone') ||
+            itemTitle.includes('brassware') ||
+            itemDesc.includes('antique')
+          );
+        }
         return itemCat.includes(catLower);
       });
     }

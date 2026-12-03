@@ -45,6 +45,7 @@ import catAgricultureImg from '../assets/images/cat_agriculture_1794777623729.jp
 import catWeddingsImg from '../assets/images/cat_weddings_1794777623764.jpg';
 import catEducationImg from '../assets/images/cat_education_1794777624140.jpg';
 import catPetsImg from '../assets/images/cat_pets_1794777624936.jpg';
+import catAntiqueImg from '../assets/images/cat_antique_3d_1796309393529.jpg';
 
 const MAX_IMAGES = 8;
 const MAX_IMAGE_FILE_MB = 15;
@@ -66,6 +67,7 @@ const CATEGORY_DEFAULT_IMAGES: Record<string, string> = {
   'Weddings & Events': catWeddingsImg,
   'Education & Tuition': catEducationImg,
   'Pets & Animals': catPetsImg,
+  Antique: catAntiqueImg,
 };
 
 const encodeCanvasWithinBudget = (
@@ -190,6 +192,7 @@ const CATEGORIES = [
   'Education & Tuition',
   'Pets & Animals',
   'Home & Garden',
+  'Antique',
   'Fashion',
   'Services',
   'Jobs',

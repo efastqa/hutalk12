@@ -507,6 +507,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
           { id: 'Education & Tuition', label: 'Education' },
           { id: 'Pets & Animals', label: 'Pets & Aquarium' },
           { id: 'Home & Garden', label: 'Home & Garden' },
+          { id: 'Antique', label: 'Antique' },
           { id: 'Jobs', label: 'Jobs' },
           { id: 'Services', label: 'Services' },
         ].map((cat) => {

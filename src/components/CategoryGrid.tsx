@@ -22,10 +22,12 @@ import {
   GraduationCap,
   PawPrint,
   Gem,
+  Landmark,
   Tag,
 } from 'lucide-react';
 import { Listing, HotNewsArticle } from '../types';
 import { DualToneHeading } from './DualToneHeading';
+import catAntiqueImg from '../assets/images/cat_antique_3d_1796309393529.jpg';
 
 const HOT_NEWS_ICON_SRC = '/assets/categories/hot_news_sri_lanka.jpg';
 
@@ -48,6 +50,7 @@ const CATEGORY_FALLBACK_ICONS: Record<string, React.ComponentType<{ className?: 
   'Education & Tuition': GraduationCap,
   'Pets & Animals': PawPrint,
   Luxury: Gem,
+  Antique: Landmark,
 };
 
 export interface CategoryGridProps {
@@ -207,6 +210,13 @@ export const CATEGORIES_ITEMS: CategoryItem[] = [
     fallbackImage: '/assets/categories/luxury.png',
     targetCategory: 'Luxury',
     searchQuery: 'gem',
+  },
+  {
+    key: 'Antique',
+    label: 'Antique',
+    image: catAntiqueImg,
+    targetCategory: 'Antique',
+    isNew: true,
   },
 ];
 
@@ -406,6 +416,19 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({
         title.includes('persian cat')
       ) {
         map['Pets & Animals'] = (map['Pets & Animals'] || 0) + 1;
+      }
+      // Antique
+      if (
+        cat.includes('antique') ||
+        cat.includes('collectible') ||
+        title.includes('antique') ||
+        title.includes('vintage') ||
+        title.includes('heirloom') ||
+        title.includes('gramophone') ||
+        title.includes('brassware') ||
+        desc.includes('antique')
+      ) {
+        map['Antique'] = (map['Antique'] || 0) + 1;
       }
     });
 

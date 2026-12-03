@@ -64,6 +64,7 @@ export const SEO_CATEGORIES: SeoCategoryMeta[] = [
   { name: "Men's", slug: 'mens', pluralLabel: "Men's Fashion & Gear", schemaType: 'Product' },
   { name: 'Beauty', slug: 'beauty', pluralLabel: 'Beauty & Personal Care', schemaType: 'Product' },
   { name: 'Luxury', slug: 'luxury', pluralLabel: 'Luxury & Gemstones', schemaType: 'Product' },
+  { name: 'Antique', slug: 'antique', pluralLabel: 'Antiques, Vintage & Collectibles', schemaType: 'Product' },
   { name: 'Home & Garden', slug: 'home-garden', pluralLabel: 'Home, Furniture & Garden', schemaType: 'Product' },
 ];
 

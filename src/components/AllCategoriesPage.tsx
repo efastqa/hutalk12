@@ -273,6 +273,7 @@ const CLASSIFIEDS_LIST = [
   { id: 'education', name: 'Education, Tuition & Courses', categoryFilter: 'Education & Tuition', icon: GraduationCap, color: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-50 dark:bg-indigo-950/50', isNew: true },
   { id: 'pets', name: 'Pets & Aquarium', categoryFilter: 'Pets & Animals', icon: PawPrint, color: 'text-amber-700 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-950/50', isNew: true },
   { id: 'furniture', name: 'Home & Furniture', categoryFilter: 'Home & Garden', icon: Sofa, color: 'text-teal-600 dark:text-teal-400', bg: 'bg-teal-50 dark:bg-teal-950/50' },
+  { id: 'antique', name: 'Antiques & Collectibles', categoryFilter: 'Antique', icon: Landmark, color: 'text-amber-700 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-950/50', isNew: true },
   { id: 'preloved', name: 'Preloved & Fashion', categoryFilter: 'Fashion & Preloved', icon: PackageCheck, color: 'text-rose-600 dark:text-rose-400', bg: 'bg-rose-50 dark:bg-rose-950/50' },
   { id: 'jobs', name: 'Jobs & Careers', categoryFilter: 'Jobs', icon: Briefcase, color: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-50 dark:bg-indigo-950/50' },
 ];
