@@ -29,7 +29,7 @@ import {
   applyClientSeoMeta,
   ParsedSeoRoute,
 } from './utils/seo';
-import { MapPin, Sparkles, PlusCircle, Calendar, ArrowRight, MessageSquarePlus, ChevronLeft, ChevronRight } from 'lucide-react';
+import { MapPin, Sparkles, PlusCircle, Calendar, MessageSquarePlus, ChevronLeft, ChevronRight } from 'lucide-react';
 
 // Lazy-loaded Secondary Pages & Heavy Modals for Fast First Paint
 const EStorePage = lazy(() => import('./components/EStorePage').then((m) => ({ default: m.EStorePage })));
@@ -1780,17 +1780,17 @@ export default function App() {
             {/* Consolidated 2-Column Bento Section: HUTA IN Community & Direct Buyer-Seller */}
             <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 my-6 sm:my-8">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-                {/* Left Bento Card: HUTA IN Community & Events Hub */}
-                <div className="bg-[#11141E] border border-white/10 rounded-2xl overflow-hidden text-white flex flex-col justify-between shadow-xs">
-                  {activeHomeEvent && (
-                    <div
-                      onClick={() => {
-                        setHutaInFocus('events');
-                        setHutaInScrollNonce((n) => n + 1);
-                        setCurrentTab('huta_in');
-                      }}
-                      className="relative h-44 sm:h-48 w-full overflow-hidden bg-gradient-to-br from-[#161B2B] via-[#11141E] to-[#0B0E17] border-b border-white/10 group cursor-pointer"
-                    >
+                {/* Left Bento Card: HUTA IN Spotlight Event Banner */}
+                <div
+                  onClick={() => {
+                    setHutaInFocus('events');
+                    setHutaInScrollNonce((n) => n + 1);
+                    setCurrentTab('huta_in');
+                  }}
+                  className="bg-[#11141E] border border-white/10 rounded-2xl overflow-hidden text-white relative min-h-[210px] sm:min-h-[230px] h-full shadow-xs group cursor-pointer"
+                >
+                  {activeHomeEvent ? (
+                    <>
                       {activeHomeEvent.image && !failedHomeEventImgIds[activeHomeEvent.id] ? (
                         <img
                           src={activeHomeEvent.image}
@@ -1799,58 +1799,69 @@ export default function App() {
                           onError={() =>
                             setFailedHomeEventImgIds((prev) => ({ ...prev, [activeHomeEvent.id]: true }))
                           }
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center">
+                        <div className="absolute inset-0 w-full h-full flex items-center justify-center bg-gradient-to-br from-[#161B2B] via-[#11141E] to-[#0B0E17]">
                           <Calendar className="w-10 h-10 text-white/25" />
                         </div>
                       )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#11141E] via-[#11141E]/35 to-black/30" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#11141E]/95 via-[#11141E]/30 to-black/30" />
 
                       {/* Top Badges & Multi-Event Switcher */}
-                      <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                      <div className="relative z-10 p-4 flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FF5A36] text-white text-[11px] font-bold shadow-xs">
                           <Sparkles className="w-3 h-3" />
                           <span>{activeHomeEvent.badge || 'Spotlight Event'}</span>
                         </span>
 
-                        {homeSpotlightEvents.length > 1 && (
-                          <div
-                            className="flex items-center gap-1 bg-black/55 backdrop-blur-xs rounded-lg p-0.5 border border-white/15"
-                            onClick={(e) => e.stopPropagation()}
-                          >
+                        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                          {isAdminLoggedIn && (
                             <button
                               type="button"
-                              aria-label="Previous event"
-                              onClick={() =>
-                                setHomeEventIndex(
-                                  (prev) => (prev - 1 + homeSpotlightEvents.length) % homeSpotlightEvents.length
-                                )
-                              }
-                              className="p-1 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                              onClick={() => {
+                                setInitialAdminTab('spotlight');
+                                setCurrentTab('admin_dashboard');
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-black/55 hover:bg-black/75 backdrop-blur-xs text-[11px] font-semibold text-white/90 border border-white/15 transition-colors cursor-pointer"
                             >
-                              <ChevronLeft className="w-3.5 h-3.5" />
+                              Manage
                             </button>
-                            <span className="text-[11px] font-semibold text-white/90 px-1 tabular-nums">
-                              {(homeEventIndex % homeSpotlightEvents.length) + 1}/{homeSpotlightEvents.length}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label="Next event"
-                              onClick={() =>
-                                setHomeEventIndex((prev) => (prev + 1) % homeSpotlightEvents.length)
-                              }
-                              className="p-1 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                            >
-                              <ChevronRight className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        )}
+                          )}
+                          {homeSpotlightEvents.length > 1 && (
+                            <div className="flex items-center gap-1 bg-black/55 backdrop-blur-xs rounded-lg p-0.5 border border-white/15">
+                              <button
+                                type="button"
+                                aria-label="Previous event"
+                                onClick={() =>
+                                  setHomeEventIndex(
+                                    (prev) => (prev - 1 + homeSpotlightEvents.length) % homeSpotlightEvents.length
+                                  )
+                                }
+                                className="p-1 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                              >
+                                <ChevronLeft className="w-3.5 h-3.5" />
+                              </button>
+                              <span className="text-[11px] font-semibold text-white/90 px-1 tabular-nums">
+                                {(homeEventIndex % homeSpotlightEvents.length) + 1}/{homeSpotlightEvents.length}
+                              </span>
+                              <button
+                                type="button"
+                                aria-label="Next event"
+                                onClick={() =>
+                                  setHomeEventIndex((prev) => (prev + 1) % homeSpotlightEvents.length)
+                                }
+                                className="p-1 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                              >
+                                <ChevronRight className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
 
                       {/* Event Caption */}
-                      <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-3">
+                      <div className="absolute bottom-3.5 left-4 right-4 z-10 flex items-end justify-between gap-3">
                         <div className="min-w-0">
                           <p className="text-[11px] font-semibold text-orange-300 truncate">
                             {activeHomeEvent.date || `${activeHomeEvent.month} ${activeHomeEvent.day}`} · {activeHomeEvent.district}
@@ -1866,51 +1877,13 @@ export default function App() {
                           {activeHomeEvent.price}
                         </span>
                       </div>
+                    </>
+                  ) : (
+                    <div className="h-full min-h-[210px] flex flex-col items-center justify-center p-6 text-center gap-2 bg-gradient-to-br from-[#161B2B] via-[#11141E] to-[#0B0E17]">
+                      <Calendar className="w-9 h-9 text-[#FF5A36]" />
+                      <span className="text-sm font-semibold text-white">Explore Sri Lanka Events on HUTA IN</span>
                     </div>
                   )}
-
-                  <div className="p-6 flex flex-col justify-between gap-4 flex-1">
-                    <div className="space-y-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#FF5A36]">
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>HUTA IN · Community &amp; Events</span>
-                      </span>
-                      <h3 className="text-lg sm:text-xl font-bold tracking-tight text-white">
-                        Upcoming Expos, Cultural Festivals &amp; Auto Shows in Sri Lanka
-                      </h3>
-                      <p className="text-xs sm:text-sm text-gray-400 leading-relaxed">
-                        Discover curated local events, motor exhibitions, food carnivals, and island travel highlights across Sri Lanka.
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setHutaInFocus('events');
-                          setHutaInScrollNonce((n) => n + 1);
-                          setCurrentTab('huta_in');
-                        }}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FF5A36] hover:bg-[#E04826] text-white font-semibold text-sm transition-colors cursor-pointer"
-                      >
-                        <Calendar className="w-4 h-4" />
-                        <span>Explore HUTA IN</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-
-                      {isAdminLoggedIn && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setInitialAdminTab('spotlight');
-                            setCurrentTab('admin_dashboard');
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-gray-200 border border-white/10 transition-colors cursor-pointer"
-                        >
-                          <span>Manage Events</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
                 </div>
 
                 {/* Right Bento Card: Direct Buyer-Seller Connection */}
