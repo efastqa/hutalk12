@@ -4,7 +4,6 @@ import {
   Search,
   MapPin,
   RotateCcw,
-  Sparkles,
   Home,
   Car,
   ShoppingBag,
@@ -12,6 +11,7 @@ import {
   Briefcase,
   Layers,
   MessageSquarePlus,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { HeroAd, HeroAdSettings, Listing } from '../types';
 import { HeroAdBanner } from './HeroAdBanner';
@@ -186,6 +186,7 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
   const [activeBgIndex, setActiveBgIndex] = useState<number>(0);
   const [prevBgIndex, setPrevBgIndex] = useState<number | null>(null);
   const [isAutoRotatePaused, setIsAutoRotatePaused] = useState<boolean>(false);
+  const [showPriceFilters, setShowPriceFilters] = useState<boolean>(() => Boolean(minPrice || maxPrice));
 
   // Auto-rotate backgrounds every 7 seconds
   useEffect(() => {
@@ -337,13 +338,9 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
         );
       })}
 
-      {/* Ambient background glows for subtle depth (desktop only to keep mobile GPU fast) */}
-      <div className="hidden md:block absolute top-1/2 -left-28 w-96 h-96 bg-[#FF5A36]/15 rounded-full blur-[110px] pointer-events-none -translate-y-1/2" />
-      <div className="hidden md:block absolute -top-12 -right-16 w-[420px] h-[420px] bg-[#FF7A59]/12 rounded-full blur-[120px] pointer-events-none" />
-
-      <div className="relative max-w-5xl mx-auto space-y-6 text-center">
+      <div className="relative max-w-5xl mx-auto space-y-5 text-center">
         {/* Hero Title & Admin Animated Ads Slot */}
-        <div className="drop-shadow-[0_1px_14px_rgba(255,255,255,0.92)] dark:drop-shadow-[0_2px_14px_rgba(0,0,0,0.85)]">
+        <div>
           <HeroAdBanner
             heroAds={heroAds}
             heroSettings={heroSettings}
@@ -359,10 +356,10 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
           />
         </div>
 
-        {/* Qatar Living Signature Tabbed Search Card */}
+        {/* Clean Tabbed Search Card */}
         <div className="max-w-4xl mx-auto">
-          {/* Top Tabs */}
-          <div className="flex items-center justify-start sm:justify-center gap-1.5 overflow-x-auto pb-1.5 scrollbar-none px-1">
+          {/* Category Tabs */}
+          <div className="flex items-center justify-start sm:justify-center gap-1 overflow-x-auto pb-1.5 scrollbar-none px-1">
             {SEARCH_TABS.map((tab) => {
               const TabIcon = tab.icon;
               const isActive = selectedCategory === tab.id;
@@ -371,10 +368,10 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => handleTabClick(tab.id)}
-                  className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-t-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-t-xl text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     isActive
-                      ? 'bg-white dark:bg-[#151822] text-[#FF5A36] border-t-2 border-[#FF5A36] shadow-sm'
-                      : 'bg-white/70 dark:bg-[#151822]/65 backdrop-blur-xs text-gray-700 dark:text-gray-200 hover:text-gray-950 dark:hover:text-white hover:bg-white/90 dark:hover:bg-[#151822]/85'
+                      ? 'bg-white dark:bg-[#151822] text-[#FF5A36] border-t-2 border-[#FF5A36] shadow-xs'
+                      : 'bg-white/75 dark:bg-[#151822]/70 backdrop-blur-xs text-gray-700 dark:text-gray-200 hover:text-gray-950 dark:hover:text-white hover:bg-white/95 dark:hover:bg-[#151822]/90'
                   }`}
                 >
                   <TabIcon className={`w-3.5 h-3.5 ${isActive ? 'text-[#FF5A36]' : 'text-gray-500 dark:text-gray-400'}`} />
@@ -387,7 +384,7 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
                 type="button"
                 id="hero-looking-for-tab-btn"
                 onClick={onOpenBuyerRequests}
-                className="flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-t-xl text-xs sm:text-sm font-bold text-[#FF5A36] bg-white/85 dark:bg-[#151822]/80 backdrop-blur-xs hover:bg-[#FF5A36] hover:text-white transition-all cursor-pointer whitespace-nowrap"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-t-xl text-xs sm:text-[13px] font-semibold text-[#FF5A36] bg-white/85 dark:bg-[#151822]/85 backdrop-blur-xs hover:bg-[#FF5A36] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
               >
                 <MessageSquarePlus className="w-3.5 h-3.5" />
                 <span>
@@ -397,122 +394,131 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
             )}
           </div>
 
-          {/* Main Search Bar Box - Frosted Glass with Deep Shadow */}
-          <motion.div
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: 0.1 }}
-            className="bg-white/90 dark:bg-[#151822]/90 backdrop-blur-xl border border-gray-200/80 dark:border-white/10 p-2.5 sm:p-3 rounded-2xl shadow-xl dark:shadow-[0_20px_50px_rgba(0,0,0,0.6)] flex flex-col md:flex-row items-stretch gap-2 text-left transition-colors"
-          >
-            {/* Smart Typeahead & Autocomplete Input */}
-            <SmartSearchTypeahead
-              searchTerm={searchTerm}
-              onSearchChange={onSearchChange}
-              listings={listings}
-              onSelectListing={onSelectListing}
-              onSelectCategory={onSelectCategory}
-              onSelectLocation={onLocationChange}
-              onSubmitSearch={() => {
-                const el = document.getElementById('marketplace-listings');
-                if (el) el.scrollIntoView({ behavior: 'smooth' });
-              }}
-            />
-
-            {/* Location Selector */}
-            <div className="flex items-center gap-2 bg-gray-100/70 dark:bg-[#1E2230]/90 px-3.5 py-2.5 rounded-xl md:w-52 shrink-0 border border-gray-200/80 dark:border-white/5 focus-within:border-[#FF5A36] focus-within:ring-2 focus-within:ring-[#FF5A36]/20 transition-all">
-              <MapPin className="w-4 h-4 text-[#FF5A36] shrink-0" />
-              <select
-                value={selectedLocation}
-                onChange={(e) => onLocationChange(e.target.value)}
-                className="bg-transparent border-none outline-none text-gray-800 dark:text-white text-xs sm:text-sm w-full cursor-pointer font-medium"
-              >
-                {DISTRICTS.map((d) => (
-                  <option key={d} value={d} className="bg-white dark:bg-[#181920] text-gray-900 dark:text-white">
-                    {d}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Price Range */}
-            <div className="flex items-center gap-2 bg-gray-100/70 dark:bg-[#1E2230]/90 px-3 py-2 rounded-xl md:w-56 shrink-0 border border-gray-200/80 dark:border-white/5 focus-within:border-[#FF5A36] focus-within:ring-2 focus-within:ring-[#FF5A36]/20 transition-all">
-              <span className="text-[11px] text-gray-500 dark:text-gray-400 font-bold">Rs</span>
-              <input
-                type="number"
-                placeholder="Min"
-                value={minPrice}
-                onChange={(e) => onMinPriceChange(e.target.value)}
-                className="bg-white dark:bg-[#151822] border border-gray-300 dark:border-[#3D3F4A] rounded px-2 py-1 text-gray-900 dark:text-white text-xs w-full outline-none focus:border-[#FF5A36]"
+          {/* Spacious Single-Row Search Bar */}
+          <div className="bg-white/95 dark:bg-[#151822]/95 backdrop-blur-xl border border-gray-200/90 dark:border-white/10 p-2 sm:p-2.5 rounded-2xl shadow-lg dark:shadow-[0_18px_40px_rgba(0,0,0,0.55)] flex flex-col gap-2 text-left transition-colors">
+            <div className="flex flex-col md:flex-row items-stretch gap-2">
+              {/* Smart Typeahead & Autocomplete Input */}
+              <SmartSearchTypeahead
+                searchTerm={searchTerm}
+                onSearchChange={onSearchChange}
+                listings={listings}
+                onSelectListing={onSelectListing}
+                onSelectCategory={onSelectCategory}
+                onSelectLocation={onLocationChange}
+                onSubmitSearch={() => {
+                  const el = document.getElementById('marketplace-listings');
+                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                }}
               />
-              <span className="text-gray-400 text-xs">-</span>
-              <input
-                type="number"
-                placeholder="Max"
-                value={maxPrice}
-                onChange={(e) => onMaxPriceChange(e.target.value)}
-                className="bg-white dark:bg-[#151822] border border-gray-300 dark:border-[#3D3F4A] rounded px-2 py-1 text-gray-900 dark:text-white text-xs w-full outline-none focus:border-[#FF5A36]"
-              />
-            </div>
 
-            {/* Search Action CTA (Qatar Living Style) */}
-            <button
-              type="button"
-              onClick={() => {
-                const el = document.getElementById('marketplace-listings');
-                if (el) el.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-gradient-to-r from-[#FF5A36] via-[#FF623E] to-[#FF7A59] hover:from-[#E04826] hover:to-[#FF5A36] text-white rounded-xl text-xs sm:text-sm font-black shadow-md shadow-[#FF5A36]/30 hover:shadow-lg hover:shadow-[#FF5A36]/40 hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer"
-            >
-              <Search className="w-4 h-4" />
-              <span>Search</span>
-            </button>
+              {/* Location Selector */}
+              <div className="flex items-center gap-2 bg-gray-100/80 dark:bg-[#1E2230]/90 px-3.5 py-2.5 rounded-xl md:w-48 shrink-0 border border-gray-200/80 dark:border-white/5 focus-within:border-[#FF5A36] transition-colors">
+                <MapPin className="w-4 h-4 text-[#FF5A36] shrink-0" />
+                <select
+                  value={selectedLocation}
+                  onChange={(e) => onLocationChange(e.target.value)}
+                  className="bg-transparent border-none outline-none text-gray-800 dark:text-white text-xs sm:text-sm w-full cursor-pointer font-medium"
+                >
+                  {DISTRICTS.map((d) => (
+                    <option key={d} value={d} className="bg-white dark:bg-[#181920] text-gray-900 dark:text-white">
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-            {/* Reset Filters CTA if filtered */}
-            {hasActiveFilters && (
-              <motion.button
+              {/* Price Filter Toggle */}
+              <button
                 type="button"
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={onResetFilters}
-                title="Reset Search Filters"
-                className="flex items-center justify-center gap-1 px-3 py-2 bg-gray-100 dark:bg-[#22242F] hover:bg-gray-200 dark:hover:bg-white/10 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                onClick={() => setShowPriceFilters((prev) => !prev)}
+                aria-expanded={showPriceFilters}
+                className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-[13px] font-semibold border transition-colors cursor-pointer shrink-0 ${
+                  showPriceFilters || minPrice || maxPrice
+                    ? 'bg-orange-50 dark:bg-[#FF5A36]/15 text-[#FF5A36] border-[#FF5A36]/35'
+                    : 'bg-gray-100/80 dark:bg-[#1E2230]/90 text-gray-700 dark:text-gray-200 border-gray-200/80 dark:border-white/10 hover:border-gray-300 dark:hover:border-white/20'
+                }`}
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset</span>
-              </motion.button>
-            )}
-          </motion.div>
+                <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                <span>Price</span>
+              </button>
 
-          {/* 1-Tap Quick Budget Presets */}
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-2 px-1 text-xs">
-            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-1">
-              <span className="text-gray-500 dark:text-gray-400 font-bold shrink-0">Budget:</span>
-              {PRICE_PRESETS.map((p) => {
-                const isSelected = minPrice === p.min && maxPrice === p.max;
-                return (
-                  <button
-                    key={p.label}
-                    type="button"
-                    onClick={() => {
-                      if (isSelected) {
-                        onMinPriceChange('');
-                        onMaxPriceChange('');
-                      } else {
-                        onMinPriceChange(p.min);
-                        onMaxPriceChange(p.max);
-                      }
-                    }}
-                    className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
-                      isSelected
-                        ? 'bg-[#FF5A36] text-white border-[#FF5A36] shadow-xs'
-                        : 'bg-white/80 dark:bg-[#151822]/80 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-[#2D303E] hover:border-[#FF5A36]'
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                );
-              })}
+              {/* Primary Search CTA */}
+              <button
+                type="button"
+                onClick={() => {
+                  const el = document.getElementById('marketplace-listings');
+                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-[#FF5A36] hover:bg-[#E04826] text-white rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition-colors cursor-pointer shrink-0 active:scale-[0.98]"
+              >
+                <Search className="w-4 h-4" />
+                <span>Search</span>
+              </button>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={onResetFilters}
+                  title="Reset Search Filters"
+                  className="inline-flex items-center justify-center gap-1 px-3 py-2.5 bg-gray-100 dark:bg-[#22242F] hover:bg-gray-200 dark:hover:bg-white/10 text-gray-700 dark:text-gray-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset</span>
+                </button>
+              )}
             </div>
+
+            {/* Expandable Price Range & Quick Presets */}
+            {showPriceFilters && (
+              <div className="pt-2 border-t border-gray-100 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-1">
+                <div className="flex items-center gap-2 sm:w-64 shrink-0">
+                  <span className="text-xs text-gray-500 dark:text-gray-400 font-semibold shrink-0">Rs</span>
+                  <input
+                    type="number"
+                    placeholder="Min price"
+                    value={minPrice}
+                    onChange={(e) => onMinPriceChange(e.target.value)}
+                    className="bg-gray-50 dark:bg-[#1E2230] border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-gray-900 dark:text-white text-xs w-full outline-none focus:border-[#FF5A36]"
+                  />
+                  <span className="text-gray-400 text-xs">–</span>
+                  <input
+                    type="number"
+                    placeholder="Max price"
+                    value={maxPrice}
+                    onChange={(e) => onMaxPriceChange(e.target.value)}
+                    className="bg-gray-50 dark:bg-[#1E2230] border border-gray-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-gray-900 dark:text-white text-xs w-full outline-none focus:border-[#FF5A36]"
+                  />
+                </div>
+
+                <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
+                  {PRICE_PRESETS.map((p) => {
+                    const isSelected = minPrice === p.min && maxPrice === p.max;
+                    return (
+                      <button
+                        key={p.label}
+                        type="button"
+                        onClick={() => {
+                          if (isSelected) {
+                            onMinPriceChange('');
+                            onMaxPriceChange('');
+                          } else {
+                            onMinPriceChange(p.min);
+                            onMaxPriceChange(p.max);
+                          }
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap border ${
+                          isSelected
+                            ? 'bg-[#FF5A36] text-white border-[#FF5A36]'
+                            : 'bg-gray-50 dark:bg-[#1E2230] text-gray-700 dark:text-gray-300 border-gray-200 dark:border-white/10 hover:border-[#FF5A36]'
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

@@ -258,7 +258,7 @@ export const AdminReelsManager: React.FC<AdminReelsManagerProps> = ({
               </span>
             </div>
             <p className="text-xs text-gray-600 dark:text-gray-300 mt-1 max-w-xl">
-              Default dummy inspection reels have been removed per your request. The marketplace only shows custom video stories uploaded by you and sellers.
+              Admin-only publishing is enabled. Only administrators can post, pause, or delete Short Video Stories & Inspection Reels.
             </p>
           </div>
         </div>
@@ -308,7 +308,7 @@ export const AdminReelsManager: React.FC<AdminReelsManagerProps> = ({
             No Video Stories Currently Active
           </h4>
           <p className="text-xs text-gray-500 dark:text-gray-400 max-w-md mx-auto">
-            Default dummy walkthroughs have been removed as requested. You or your sellers can add video stories via the "Add Your Story" button on the homepage, or you can add one right here as Admin.
+            Short Video Stories & Inspection Reels are restricted to Admin-only posting. Publish official inspection reels right here as Admin.
           </p>
           <div className="pt-2 flex justify-center gap-3">
             <button

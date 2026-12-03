@@ -1231,12 +1231,12 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
       >
         <div>
           {currentCategory && currentCategory !== 'All' && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#FF5A36]/10 text-[#FF5A36] text-xs font-extrabold border border-[#FF5A36]/25 mb-1.5">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#FF5A36]/10 text-[#FF5A36] text-xs font-semibold border border-[#FF5A36]/25 mb-1.5">
               <span>Category: {currentCategory}</span>
               <button
                 type="button"
                 onClick={() => onSelectCategory && onSelectCategory('All')}
-                className="ml-1 text-[#FF5A36] hover:text-[#111217] dark:hover:text-white transition-colors cursor-pointer text-xs font-black"
+                className="ml-1 text-[#FF5A36] hover:text-[#111217] dark:hover:text-white transition-colors cursor-pointer text-xs font-bold"
                 title="View All Ads"
               >
                 ✕
@@ -1268,14 +1268,14 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
 
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
           {/* View Mode Toggle: Grid vs Map */}
-          <div className="flex items-center bg-gray-100/80 dark:bg-[#181920]/80 p-1 rounded-xl border border-gray-200/80 dark:border-white/10 backdrop-blur-sm text-xs font-bold shadow-2xs">
+          <div className="flex items-center bg-gray-100 dark:bg-[#181920] p-1 rounded-xl border border-gray-200 dark:border-white/10 text-xs font-semibold">
             <button
               type="button"
               onClick={() => handleSwitchView('grid')}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
                 currentViewMode === 'grid'
-                  ? 'bg-white dark:bg-[#2A2E3D] text-gray-900 dark:text-white shadow-xs font-black'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                  ? 'bg-white dark:bg-[#2A2E3D] text-gray-900 dark:text-white shadow-2xs font-semibold'
+                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
@@ -1284,15 +1284,15 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
             <button
               type="button"
               onClick={() => handleSwitchView('map')}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer relative ${
+              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer relative ${
                 currentViewMode === 'map'
-                  ? 'bg-gradient-to-r from-[#FF5A36] to-[#FF7A59] text-white shadow-xs font-black'
+                  ? 'bg-[#FF5A36] text-white shadow-2xs font-semibold'
                   : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
               <Compass className="w-3.5 h-3.5 text-current" />
               <span>Map & Near Me</span>
-              <span className="text-[9px] bg-emerald-500 text-white font-black px-1.5 py-0.2 rounded-full uppercase tracking-wider">
+              <span className="text-[11px] bg-emerald-600 text-white font-semibold px-1.5 py-0.5 rounded-md">
                 Live
               </span>
             </button>
@@ -1304,10 +1304,10 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
               type="button"
               onClick={onToggleVerifiedOnly}
               aria-pressed={verifiedOnly}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border shadow-xs ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer border ${
                 verifiedOnly
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-emerald-600/20'
-                  : 'bg-white/90 dark:bg-[#151822]/90 text-gray-700 dark:text-gray-200 border-gray-200/80 dark:border-white/10 hover:border-emerald-500/50 hover:text-emerald-700 dark:hover:text-emerald-400'
+                  ? 'bg-emerald-600 text-white border-emerald-600'
+                  : 'bg-white dark:bg-[#151822] text-gray-700 dark:text-gray-200 border-gray-200 dark:border-white/10 hover:border-emerald-500/50 hover:text-emerald-700 dark:hover:text-emerald-400'
               }`}
               title="Show ads from verified sellers only"
             >
@@ -1317,10 +1317,10 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
           )}
 
           <span className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 font-medium tabular-nums">
-            Showing <strong className="text-gray-900 dark:text-white">{displayListings.length}</strong> ad(s)
+            Showing <strong className="text-gray-900 dark:text-white font-semibold">{displayListings.length}</strong> ad(s)
           </span>
 
-          <div className="flex items-center gap-1.5 bg-white/90 dark:bg-[#151822]/90 backdrop-blur-sm border border-gray-200/80 dark:border-white/10 rounded-xl px-2.5 py-1.5 shadow-xs text-xs sm:text-sm text-gray-700 dark:text-gray-200">
+          <div className="flex items-center gap-1.5 bg-white dark:bg-[#151822] border border-gray-200 dark:border-white/10 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm text-gray-700 dark:text-gray-200">
             <ArrowUpDown className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400" />
             <select
               value={sortBy}
@@ -1342,7 +1342,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
       {currentViewMode === 'map' ? (
         <Suspense
           fallback={
-            <div className="w-full h-[420px] rounded-3xl bg-gray-100 dark:bg-[#151822] border border-gray-200 dark:border-[#252836] flex items-center justify-center text-sm font-semibold text-gray-500 dark:text-gray-400">
+            <div className="w-full h-[420px] rounded-2xl bg-gray-100 dark:bg-[#151822] border border-gray-200 dark:border-[#252836] flex items-center justify-center text-sm font-semibold text-gray-500 dark:text-gray-400">
               Loading Sri Lanka Interactive Map...
             </div>
           }
@@ -1355,10 +1355,10 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
           />
         </Suspense>
       ) : isLoading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2 sm:gap-2.5 md:gap-3.5">
+        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5 sm:gap-3.5">
           {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => (
-            <div key={i} className="bg-white dark:bg-[#151822] rounded-xl sm:rounded-2xl border border-gray-200 dark:border-[#252836] overflow-hidden animate-pulse">
-              <div className={gridDensity === 'compact' ? 'h-32 sm:h-36 bg-gray-200 dark:bg-gray-800 w-full' : 'h-44 bg-gray-200 dark:bg-gray-800 w-full'} />
+            <div key={i} className="bg-white dark:bg-[#151822] rounded-2xl border border-gray-200 dark:border-white/10 overflow-hidden animate-pulse">
+              <div className="aspect-[4/3] bg-gray-200 dark:bg-gray-800 w-full" />
               <div className="p-3 space-y-2">
                 <div className="h-3 bg-gray-200 dark:bg-gray-800 rounded w-1/3" />
                 <div className="h-4 bg-gray-200 dark:bg-gray-800 rounded w-4/5" />
@@ -1466,7 +1466,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
           variants={listContainerVariants}
           initial="hidden"
           animate="visible"
-          className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2 sm:gap-2.5 md:gap-3.5"
+          className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5 sm:gap-3.5"
         >
           {displayListings.slice(0, visibleCount).map((item) => {
             const isFav = favorites.includes(item.id);
@@ -1477,17 +1477,15 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
               <motion.div
                 key={item.id}
                 variants={cardItemVariants}
-                whileHover={{ y: -4 }}
-                transition={{ type: 'spring', stiffness: 350, damping: 25 }}
                 onClick={() => onSelectListing(item)}
-                className={`group bg-white dark:bg-[#151822] rounded-xl sm:rounded-2xl border border-gray-200/90 dark:border-white/10 hover:border-[#FF5A36] dark:hover:border-[#FF5A36] overflow-hidden shadow-2xs hover:shadow-xl dark:hover:shadow-[0_12px_28px_rgba(0,0,0,0.6)] transition-all duration-300 cursor-pointer flex flex-col relative`}
+                className="group bg-white dark:bg-[#151822] rounded-2xl border border-gray-200 dark:border-white/10 hover:border-[#FF5A36]/75 dark:hover:border-[#FF5A36] overflow-hidden shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col relative"
               >
-                {/* Single Primary Status Tag on Top Left (Priority Order, No Clutter) */}
+                {/* Single Primary Status Tag on Top Left */}
                 {(() => {
                   if (item.availabilityStatus === 'sold') {
                     return (
-                      <div className="absolute top-2 left-2 z-10">
-                        <span className="inline-flex items-center bg-rose-600 text-white text-[9px] sm:text-[10px] font-black uppercase px-2 py-0.5 rounded-md shadow-sm">
+                      <div className="absolute top-2.5 left-2.5 z-10">
+                        <span className="inline-flex items-center bg-rose-600 text-white text-[11px] font-semibold px-2 py-0.5 rounded-lg">
                           Sold
                         </span>
                       </div>
@@ -1495,8 +1493,8 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                   }
                   if (item.availabilityStatus === 'reserved') {
                     return (
-                      <div className="absolute top-2 left-2 z-10">
-                        <span className="inline-flex items-center bg-amber-500 text-white text-[9px] sm:text-[10px] font-black uppercase px-2 py-0.5 rounded-md shadow-sm">
+                      <div className="absolute top-2.5 left-2.5 z-10">
+                        <span className="inline-flex items-center bg-amber-500 text-white text-[11px] font-semibold px-2 py-0.5 rounded-lg">
                           Reserved
                         </span>
                       </div>
@@ -1512,9 +1510,9 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                       (item.category === 'Cars for Rent' ? 'For Hire' : 'For Sale');
                     const isHire = vehiclePurpose === 'For Hire';
                     return (
-                      <div className="absolute top-2 left-2 z-10">
+                      <div className="absolute top-2.5 left-2.5 z-10">
                         <span
-                          className={`inline-flex items-center gap-1.5 text-white text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-full shadow-md ${
+                          className={`inline-flex items-center gap-1 text-white text-[11px] font-semibold px-2 py-0.5 rounded-lg ${
                             isHire ? 'bg-[#9A4D1E]' : 'bg-[#16803C]'
                           }`}
                         >
@@ -1530,9 +1528,9 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                   }
                   if (item.isFeatured) {
                     return (
-                      <div className="absolute top-2 left-2 z-10">
-                        <span className="inline-flex items-center gap-1 bg-[#FF5A36] text-white text-[9px] sm:text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md shadow-sm">
-                          <Star className="w-2.5 h-2.5 fill-current" />
+                      <div className="absolute top-2.5 left-2.5 z-10">
+                        <span className="inline-flex items-center gap-1 bg-[#FF5A36] text-white text-[11px] font-semibold px-2 py-0.5 rounded-lg">
+                          <Star className="w-3 h-3 fill-current" />
                           <span>Featured</span>
                         </span>
                       </div>
@@ -1540,9 +1538,9 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                   }
                   if (item.isVerifiedPro) {
                     return (
-                      <div className="absolute top-2 left-2 z-10">
-                        <span className="inline-flex items-center gap-1 bg-emerald-600 text-white text-[9px] sm:text-[10px] font-extrabold px-2 py-0.5 rounded-md shadow-sm">
-                          <ShieldCheck className="w-2.5 h-2.5" />
+                      <div className="absolute top-2.5 left-2.5 z-10">
+                        <span className="inline-flex items-center gap-1 bg-emerald-600 text-white text-[11px] font-semibold px-2 py-0.5 rounded-lg">
+                          <ShieldCheck className="w-3 h-3" />
                           <span>Verified</span>
                         </span>
                       </div>
@@ -1550,9 +1548,9 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                   }
                   if (item.videoUrl) {
                     return (
-                      <div className="absolute top-2 left-2 z-10">
-                        <span className="inline-flex items-center gap-1 bg-purple-700/90 text-white text-[9px] sm:text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md shadow-sm backdrop-blur-xs">
-                          <Film className="w-2.5 h-2.5 text-purple-200" />
+                      <div className="absolute top-2.5 left-2.5 z-10">
+                        <span className="inline-flex items-center gap-1 bg-purple-700/90 text-white text-[11px] font-semibold px-2 py-0.5 rounded-lg backdrop-blur-xs">
+                          <Film className="w-3 h-3 text-purple-200" />
                           <span>Video</span>
                         </span>
                       </div>
@@ -1560,8 +1558,8 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                   }
                   if (item.isEmergency247) {
                     return (
-                      <div className="absolute top-2 left-2 z-10">
-                        <span className="inline-flex items-center bg-amber-500 text-white text-[9px] sm:text-[10px] font-extrabold px-2 py-0.5 rounded-md shadow-sm">
+                      <div className="absolute top-2.5 left-2.5 z-10">
+                        <span className="inline-flex items-center bg-amber-500 text-white text-[11px] font-semibold px-2 py-0.5 rounded-lg">
                           24/7
                         </span>
                       </div>
@@ -1569,9 +1567,9 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                   }
                   if (isNew) {
                     return (
-                      <div className="absolute top-2 left-2 z-10">
-                        <span className="inline-flex items-center gap-1 bg-blue-600 text-white text-[9px] sm:text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md shadow-sm">
-                          <Zap className="w-2.5 h-2.5 fill-current" />
+                      <div className="absolute top-2.5 left-2.5 z-10">
+                        <span className="inline-flex items-center gap-1 bg-blue-600 text-white text-[11px] font-semibold px-2 py-0.5 rounded-lg">
+                          <Zap className="w-3 h-3 fill-current" />
                           <span>New</span>
                         </span>
                       </div>
@@ -1581,56 +1579,44 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                 })()}
 
                 {/* Top Action Buttons (Compare & Favorite) */}
-                <div className={`absolute z-10 flex items-center gap-1 sm:gap-1.5 ${gridDensity === 'compact' ? 'top-2 right-2' : 'top-2.5 right-2.5'}`}>
+                <div className="absolute z-10 flex items-center gap-1.5 top-2.5 right-2.5">
                   {onToggleCompare && (
-                    <motion.button
+                    <button
                       type="button"
-                      whileHover={{ scale: 1.15 }}
-                      whileTap={{ scale: 0.9 }}
                       onClick={(e) => {
                         e.stopPropagation();
                         onToggleCompare(item);
                       }}
                       title={isCompared ? 'Remove from compare' : 'Compare this ad'}
-                      className={`rounded-full flex items-center justify-center transition-all cursor-pointer ${
-                        gridDensity === 'compact' ? 'w-6 h-6 sm:w-7 sm:h-7' : 'w-8 h-8'
-                      } ${
+                      className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                         isCompared
-                          ? 'bg-[#FF5A36] text-white shadow-md scale-105 ring-2 ring-white'
-                          : 'bg-black/40 text-white hover:bg-black/60 backdrop-blur-xs'
+                          ? 'bg-[#FF5A36] text-white shadow-sm ring-2 ring-white'
+                          : 'bg-black/45 text-white hover:bg-black/65 backdrop-blur-xs'
                       }`}
                     >
-                      <ArrowLeftRight className={gridDensity === 'compact' ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
-                    </motion.button>
+                      <ArrowLeftRight className="w-3.5 h-3.5" />
+                    </button>
                   )}
 
-                  <motion.button
+                  <button
                     type="button"
-                    whileHover={{ scale: 1.15 }}
-                    whileTap={{ scale: 0.9 }}
                     onClick={(e) => {
                       e.stopPropagation();
                       onToggleFavorite(item.id);
                     }}
                     title={isFav ? 'Remove from favorites' : 'Add to favorites'}
-                    className={`rounded-full flex items-center justify-center transition-all cursor-pointer ${
-                      gridDensity === 'compact' ? 'w-6 h-6 sm:w-7 sm:h-7' : 'w-8 h-8'
-                    } ${
+                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                       isFav
-                        ? 'bg-rose-50 text-rose-600 shadow-sm scale-105'
-                        : 'bg-black/40 text-white hover:bg-black/60 backdrop-blur-xs'
+                        ? 'bg-rose-50 text-rose-600 shadow-sm'
+                        : 'bg-black/45 text-white hover:bg-black/65 backdrop-blur-xs'
                     }`}
                   >
-                    <Heart className={`${gridDensity === 'compact' ? 'w-3 h-3 sm:w-3.5 sm:h-3.5' : 'w-4 h-4'} ${isFav ? 'fill-current' : ''}`} />
-                  </motion.button>
+                    <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isFav ? 'fill-current' : ''}`} />
+                  </button>
                 </div>
 
-                {/* Card Media (Video or Image) */}
-                <div
-                  className={`w-full overflow-hidden bg-gray-100 dark:bg-[#101218] relative ${
-                    gridDensity === 'compact' ? 'h-32 sm:h-36 md:h-40' : 'h-44 sm:h-48'
-                  }`}
-                >
+                {/* Uniform Aspect-Ratio Card Media */}
+                <div className="w-full aspect-[4/3] overflow-hidden bg-gray-100 dark:bg-[#101218] relative">
                   {item.videoUrl ? (
                     <div className="w-full h-full relative">
                       <video
@@ -1642,9 +1628,9 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                         preload="metadata"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
-                      <div className="absolute bottom-2 left-2 bg-purple-950/85 backdrop-blur-xs text-purple-200 border border-purple-400/40 text-[9px] sm:text-[10px] font-black px-1.5 py-0.5 rounded-md flex items-center gap-1 shadow-md pointer-events-none">
-                        <Play className="w-2.5 h-2.5 fill-current text-purple-300" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none" />
+                      <div className="absolute bottom-2 left-2 bg-purple-950/85 backdrop-blur-xs text-purple-200 border border-purple-400/40 text-[11px] font-semibold px-2 py-0.5 rounded-md flex items-center gap-1 pointer-events-none">
+                        <Play className="w-3 h-3 fill-current text-purple-300" />
                         <span>Video</span>
                       </div>
                     </div>
@@ -1666,22 +1652,22 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                     />
                   )}
                   {item.images && item.images.length > 1 && !item.videoUrl && (
-                    <div className="absolute bottom-2 right-2 bg-black/65 backdrop-blur-xs text-white text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-md flex items-center gap-1 shadow-xs pointer-events-none tabular-nums">
-                      <Images className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                    <div className="absolute bottom-2 right-2 bg-black/65 backdrop-blur-xs text-white text-[11px] font-semibold px-2 py-0.5 rounded-md flex items-center gap-1 pointer-events-none tabular-nums">
+                      <Images className="w-3 h-3" />
                       <span>{item.images.length}</span>
                     </div>
                   )}
                 </div>
 
                 {/* Card Body */}
-                <div className={`flex-1 flex flex-col justify-between ${gridDensity === 'compact' ? 'p-2.5 sm:p-3' : 'p-4'}`}>
+                <div className={`flex-1 flex flex-col justify-between ${gridDensity === 'compact' ? 'p-3' : 'p-4'}`}>
                   <div>
-                    <span className="text-[10px] sm:text-[11px] font-bold text-[#FF5A36] uppercase tracking-wider line-clamp-1">
+                    <span className="text-[11px] font-semibold text-[#FF5A36] uppercase tracking-wider line-clamp-1">
                       {item.serviceTrade || item.category}
                     </span>
                     <h3
-                      className={`font-bold text-gray-900 dark:text-white line-clamp-2 leading-snug group-hover:text-[#FF5A36] transition-colors ${
-                        gridDensity === 'compact' ? 'text-xs sm:text-sm mt-0.5' : 'text-sm sm:text-base mt-1'
+                      className={`font-semibold text-gray-900 dark:text-white line-clamp-2 leading-snug group-hover:text-[#FF5A36] transition-colors mt-1 ${
+                        gridDensity === 'compact' ? 'text-xs sm:text-sm' : 'text-sm sm:text-base'
                       }`}
                     >
                       {item.title}
@@ -1706,14 +1692,14 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                       const visibleSpecs = specs.filter(Boolean).slice(0, 3);
                       if (visibleSpecs.length === 0) return null;
                       return (
-                        <p className="mt-1 text-[10px] sm:text-[11px] font-medium text-gray-500 dark:text-gray-400 truncate tabular-nums">
+                        <p className="mt-1 text-[11px] sm:text-xs font-medium text-gray-500 dark:text-gray-400 truncate tabular-nums">
                           {visibleSpecs.join(' · ')}
                         </p>
                       );
                     })()}
                     <div
-                      className={`font-black text-[#111217] dark:text-white tabular-nums ${
-                        gridDensity === 'compact' ? 'text-xs sm:text-sm md:text-base mt-1.5' : 'text-base sm:text-lg font-extrabold mt-2'
+                      className={`font-bold text-[#111217] dark:text-white tabular-nums mt-1.5 ${
+                        gridDensity === 'compact' ? 'text-sm sm:text-base' : 'text-base sm:text-lg'
                       }`}
                     >
                       {item.category === 'Services' && item.pricingType === 'quote' ? (
@@ -1725,22 +1711,22 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                       ) : item.pricingType === 'per_weekend' ? (
                         <span>
                           {formatLKR(item.price)}
-                          <span className="text-[10px] sm:text-xs font-semibold text-gray-500 dark:text-gray-400 ml-1">/ wknd</span>
+                          <span className="text-[11px] sm:text-xs font-medium text-gray-500 dark:text-gray-400 ml-1">/ wknd</span>
                         </span>
                       ) : item.pricingType === 'per_night' || item.category === 'Holiday Homes' ? (
                         <span>
                           {formatLKR(item.price)}
-                          <span className="text-[10px] sm:text-xs font-semibold text-emerald-700 dark:text-emerald-400 ml-1">/ night</span>
+                          <span className="text-[11px] sm:text-xs font-medium text-emerald-700 dark:text-emerald-400 ml-1">/ night</span>
                         </span>
                       ) : item.pricingType === 'monthly' || item.category === 'Boardings & Annexes' ? (
                         <span>
                           {formatLKR(item.price)}
-                          <span className="text-[10px] sm:text-xs font-semibold text-[#FF5A36] ml-1">/ month</span>
+                          <span className="text-[11px] sm:text-xs font-medium text-[#FF5A36] ml-1">/ month</span>
                         </span>
                       ) : item.pricingType === 'daily' || (item.category === 'Cars for Rent' && item.pricingType !== 'fixed' && item.pricingType !== 'monthly') ? (
                         <span>
                           {formatLKR(item.price)}
-                          <span className="text-[10px] sm:text-xs font-semibold text-[#FF5A36] ml-1">/ day</span>
+                          <span className="text-[11px] sm:text-xs font-medium text-[#FF5A36] ml-1">/ day</span>
                         </span>
                       ) : (
                         formatLKR(item.price)
@@ -1748,30 +1734,26 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                     </div>
                   </div>
 
-                  <div
-                    className={`border-t border-gray-100 dark:border-[#252836] text-gray-500 dark:text-gray-400 ${
-                      gridDensity === 'compact' ? 'mt-2 pt-2 text-[10px] sm:text-[11px] space-y-1' : 'mt-3 pt-3 text-xs space-y-1.5'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1 font-medium text-gray-600 dark:text-gray-300 truncate max-w-[55%]">
+                  <div className="mt-2.5 pt-2.5 border-t border-gray-100 dark:border-[#252836] text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 font-medium text-gray-600 dark:text-gray-300 truncate max-w-[58%]">
                         <MapPin className="w-3 h-3 text-[#FF5A36] shrink-0" />
                         <span className="truncate">{item.location}</span>
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[10px] text-gray-400 dark:text-gray-500 shrink-0">
-                        <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                      <span className="inline-flex items-center gap-1 text-[11px] text-gray-400 dark:text-gray-500 shrink-0">
+                        <Clock className="w-3 h-3" />
                         <span>{item.date}</span>
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-[10px] sm:text-[11px] text-gray-400 dark:text-gray-500 tabular-nums">
+                    <div className="flex items-center justify-between text-[11px] text-gray-400 dark:text-gray-500 tabular-nums">
                       <span className="inline-flex items-center gap-1">
-                        <Eye className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                        <Eye className="w-3 h-3" />
                         <span>{item.views || 0} views</span>
                       </span>
                       {item.sellerRating ? (
-                        <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-bold">
-                          <Star className="w-2.5 h-2.5 sm:w-3 sm:h-3 fill-amber-400 text-amber-400" />
+                        <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
                           <span>{item.sellerRating.toFixed(1)}</span>
                         </span>
                       ) : (
@@ -1794,14 +1776,14 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
           <button
             type="button"
             onClick={() => setVisibleCount((prev) => prev + 18)}
-            className="px-6 py-2.5 rounded-xl bg-white dark:bg-[#151822] hover:bg-gray-50 dark:hover:bg-[#1E2230] text-gray-900 dark:text-white border border-gray-200 dark:border-white/15 text-xs sm:text-sm font-black shadow-xs transition-all cursor-pointer"
+            className="px-6 py-2.5 rounded-xl bg-white dark:bg-[#151822] hover:bg-gray-50 dark:hover:bg-[#1E2230] text-gray-900 dark:text-white border border-gray-200 dark:border-white/15 text-xs sm:text-sm font-semibold shadow-xs transition-colors cursor-pointer"
           >
             Load More Ads ({displayListings.length - visibleCount} remaining)
           </button>
           <button
             type="button"
             onClick={() => setVisibleCount(displayListings.length)}
-            className="px-4 py-2.5 rounded-xl bg-orange-50 dark:bg-orange-950/30 hover:bg-orange-100 dark:hover:bg-orange-950/50 text-[#FF5A36] border border-[#FF5A36]/25 text-xs font-bold transition-all cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-orange-50 dark:bg-orange-950/30 hover:bg-orange-100 dark:hover:bg-orange-950/50 text-[#FF5A36] border border-[#FF5A36]/25 text-xs font-semibold transition-colors cursor-pointer"
           >
             Show All ({displayListings.length})
           </button>

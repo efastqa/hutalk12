@@ -1209,6 +1209,10 @@ export default function App() {
 
   const handleQuickCreateStory = () => {
     setIsQuickCreateOpen(false);
+    if (!isAdminLoggedIn) {
+      showToast('Only Administrators can post Video Story Reels.', 'error');
+      return;
+    }
     setIsQuickStoryOpen(true);
   };
 
@@ -1697,6 +1701,7 @@ export default function App() {
                 onSelectListing={(listing) => setSelectedListing(listing)}
                 onOpenPostAd={handleOpenPostAd}
                 currentUser={currentUser}
+                isAdminLoggedIn={isAdminLoggedIn}
                 onToast={showToast}
               />
             </div>
@@ -1723,36 +1728,6 @@ export default function App() {
               />
             </div>
 
-            {/* HUTA IN Community & Events Hub Teaser Banner */}
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 my-6 sm:my-8">
-              <div className="bg-[#111217] border border-[#2D2F39] rounded-3xl p-5 sm:p-8 text-white flex flex-col md:flex-row items-center justify-between gap-5 sm:gap-6 shadow-xl relative overflow-hidden">
-                <div className="hidden md:block absolute -right-16 -top-16 w-56 h-56 bg-[#FF5A36]/10 rounded-full blur-3xl pointer-events-none" />
-                <div className="space-y-2 text-center md:text-left z-10">
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FF5A36]/15 text-[#FF5A36] text-xs font-bold border border-[#FF5A36]/30">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>HUTA IN • Community & Events Hub</span>
-                  </div>
-                  <h3 className="text-xl sm:text-2xl font-black tracking-tight">
-                    Upcoming Expos, Cultural Festivals & Auto Shows in Sri Lanka
-                  </h3>
-                  <p className="text-xs sm:text-sm text-gray-400 max-w-xl">
-                    Discover handpicked local events, motor exhibitions, food carnivals, and cultural celebrations across Sri Lanka.
-                  </p>
-                </div>
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.03, y: -1 }}
-                  whileTap={{ scale: 0.96 }}
-                  onClick={() => setCurrentTab('huta_in')}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#FF5A36] hover:bg-[#E04826] text-white font-bold text-sm shadow-md transition-colors shrink-0 cursor-pointer"
-                >
-                  <Calendar className="w-4 h-4" />
-                  <span>Explore HUTA IN</span>
-                  <ArrowRight className="w-4 h-4" />
-                </motion.button>
-              </div>
-            </div>
-
             {/* Create Ad & Looking For Buyer Requests Placement */}
             {buyerRequests.some((r) => r.status === 'open') && (
               <BuyerRequestsHomeStrip
@@ -1765,43 +1740,70 @@ export default function App() {
               />
             )}
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8 sm:mb-10">
-              <div className="bg-white dark:bg-[#151822] border border-gray-200 dark:border-[#252836] rounded-3xl p-5 sm:p-8 shadow-xs flex flex-col md:flex-row items-center justify-between gap-5 sm:gap-6 transition-colors">
-                <div className="space-y-2 text-center md:text-left">
-                  <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FF5A36] uppercase tracking-wider">
-                    <span>Direct Buyer-Seller Connection</span>
+            {/* Consolidated 2-Column Bento Section: HUTA IN Community & Direct Buyer-Seller */}
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 my-6 sm:my-8">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+                {/* Left Bento Card: HUTA IN Community & Events Hub */}
+                <div className="bg-[#11141E] border border-white/10 rounded-2xl p-6 text-white flex flex-col justify-between gap-5 shadow-xs">
+                  <div className="space-y-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#FF5A36]">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>HUTA IN · Community &amp; Events</span>
+                    </span>
+                    <h3 className="text-lg sm:text-xl font-bold tracking-tight text-white">
+                      Upcoming Expos, Cultural Festivals &amp; Auto Shows in Sri Lanka
+                    </h3>
+                    <p className="text-xs sm:text-sm text-gray-400 leading-relaxed">
+                      Discover curated local events, motor exhibitions, food carnivals, and island travel highlights across Sri Lanka.
+                    </p>
                   </div>
-                  <h3 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">
-                    Have something to sell, or looking to buy in Sri Lanka?
-                  </h3>
-                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 max-w-lg">
-                    Post a free sale ad in 60 seconds, or post a Looking For buyer request with your budget and let sellers send offers directly.
-                  </p>
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setCurrentTab('huta_in')}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FF5A36] hover:bg-[#E04826] text-white font-semibold text-sm transition-colors cursor-pointer"
+                    >
+                      <Calendar className="w-4 h-4" />
+                      <span>Explore HUTA IN</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0 w-full md:w-auto">
-                  <motion.button
-                    type="button"
-                    whileHover={{ scale: 1.03, y: -1 }}
-                    whileTap={{ scale: 0.96 }}
-                    onClick={handleQuickCreateBuyerRequest}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:bg-[#FF5A36] dark:hover:bg-[#FF5A36] dark:hover:text-white font-bold text-sm shadow-sm transition-colors cursor-pointer"
-                  >
-                    <MessageSquarePlus className="w-4 h-4" />
-                    <span>Looking For · Buyer Request</span>
-                  </motion.button>
-                  <motion.button
-                    type="button"
-                    whileHover={{ scale: 1.03, y: -1 }}
-                    whileTap={{ scale: 0.96 }}
-                    onClick={handleOpenPostAd}
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#FF5A36] hover:bg-[#E04826] text-white font-bold text-sm shadow-md hover:shadow-lg transition-colors cursor-pointer"
-                  >
-                    <PlusCircle className="w-5 h-5" />
-                    <span>Post Free Advertisement</span>
-                  </motion.button>
+
+                {/* Right Bento Card: Direct Buyer-Seller Connection */}
+                <div className="bg-white dark:bg-[#151822] border border-gray-200 dark:border-white/10 rounded-2xl p-6 flex flex-col justify-between gap-5 shadow-xs transition-colors">
+                  <div className="space-y-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#FF5A36]">
+                      <span>Direct Buyer-Seller Connection</span>
+                    </span>
+                    <h3 className="text-lg sm:text-xl font-bold tracking-tight text-gray-900 dark:text-white">
+                      Have something to sell, or looking to buy in Sri Lanka?
+                    </h3>
+                    <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
+                      Post a free sale ad in 60 seconds, or post a Looking For buyer request with your budget to receive direct offers.
+                    </p>
+                  </div>
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleQuickCreateBuyerRequest}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:bg-[#FF5A36] dark:hover:bg-[#FF5A36] dark:hover:text-white font-semibold text-sm transition-colors cursor-pointer"
+                    >
+                      <MessageSquarePlus className="w-4 h-4" />
+                      <span>Looking For · Buyer Request</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleOpenPostAd}
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#FF5A36] hover:bg-[#E04826] text-white font-semibold text-sm transition-colors cursor-pointer"
+                    >
+                      <PlusCircle className="w-4 h-4" />
+                      <span>Post Free Ad</span>
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
+            </section>
           </div>
         )}
 
@@ -2156,13 +2158,13 @@ export default function App() {
           isOpen={isQuickCreateOpen}
           onClose={() => setIsQuickCreateOpen(false)}
           onSelectCategory={handleQuickCreateSelectCategory}
-          onSelectVideoReel={handleQuickCreateStory}
+          onSelectVideoReel={isAdminLoggedIn ? handleQuickCreateStory : undefined}
           onSelectEStore={handleQuickCreateEStore}
           onSelectBuyerRequest={handleQuickCreateBuyerRequest}
         />
       )}
 
-      {isQuickStoryOpen && (
+      {isQuickStoryOpen && isAdminLoggedIn && (
         <AddStoryModal
           isOpen={isQuickStoryOpen}
           onClose={() => setIsQuickStoryOpen(false)}

@@ -110,24 +110,24 @@ const ACCENT_COLOR_MAP: Record<
 
 const SIZE_STYLES: Record<DualToneSize, { heading: string; subtitle: string }> = {
   hero: {
-    heading: 'text-2xl xs:text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black tracking-tight leading-tight',
-    subtitle: 'text-xs sm:text-sm md:text-base max-w-2xl mt-2.5 sm:mt-3 font-medium leading-relaxed',
+    heading: 'text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight leading-[1.15] [text-wrap:balance]',
+    subtitle: 'text-sm sm:text-base max-w-2xl mt-2.5 sm:mt-3 font-normal leading-relaxed',
   },
   xl: {
-    heading: 'text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight leading-snug',
-    subtitle: 'text-xs sm:text-sm max-w-xl mt-2 font-medium leading-relaxed',
+    heading: 'text-2xl sm:text-3xl font-bold tracking-tight leading-snug [text-wrap:balance]',
+    subtitle: 'text-xs sm:text-sm max-w-xl mt-1.5 font-normal leading-relaxed',
   },
   lg: {
-    heading: 'text-xl sm:text-2xl md:text-3xl font-bold tracking-tight leading-snug',
-    subtitle: 'text-xs sm:text-sm max-w-lg mt-1.5 font-medium leading-relaxed',
+    heading: 'text-xl sm:text-2xl font-bold tracking-tight leading-snug [text-wrap:balance]',
+    subtitle: 'text-xs sm:text-sm max-w-lg mt-1.5 font-normal leading-relaxed',
   },
   md: {
     heading: 'text-lg sm:text-xl font-bold tracking-tight leading-snug',
-    subtitle: 'text-xs sm:text-sm max-w-md mt-1 font-medium leading-normal',
+    subtitle: 'text-xs sm:text-sm max-w-md mt-1 font-normal leading-normal',
   },
   sm: {
-    heading: 'text-base sm:text-lg font-bold tracking-tight leading-snug',
-    subtitle: 'text-xs max-w-sm mt-1 font-medium leading-normal',
+    heading: 'text-base sm:text-lg font-semibold tracking-tight leading-snug',
+    subtitle: 'text-xs max-w-sm mt-1 font-normal leading-normal',
   },
 };
 
@@ -292,24 +292,14 @@ export const DualToneHeading: React.FC<DualToneHeadingProps> = ({
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      {/* 1. Optional Top Badge */}
+      {/* 1. Optional Top Kicker */}
       {badge && (
-        <motion.div
-          initial={{ opacity: 0, y: -4 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className={`inline-flex items-center gap-1.5 px-3 py-1 mb-2.5 rounded-full text-xs font-bold border shadow-xs ${colors.badgeBg} ${colors.badgeText}`}
+        <div
+          className={`inline-flex items-center gap-1.5 mb-2 text-xs font-semibold tracking-wide ${colors.badgeText}`}
         >
-          {typeof badge === 'object' && badge.icon ? (
-            badge.icon
-          ) : (
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-current opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-current" />
-            </span>
-          )}
+          {typeof badge === 'object' && badge.icon ? badge.icon : null}
           <span>{typeof badge === 'string' ? badge : badge.text}</span>
-        </motion.div>
+        </div>
       )}
 
       {/* 2. Main Dual-Tone Headline */}
@@ -372,9 +362,9 @@ export const DualToneHeading: React.FC<DualToneHeadingProps> = ({
             </span>
           ) : animationType === 'shimmer' ? (
             <span
-              className={`relative inline-block font-black bg-gradient-to-r ${
+              className={`relative inline-block font-extrabold bg-gradient-to-r ${
                 theme === 'dark' ? colors.shimmerGradientDark : colors.shimmerGradientLight
-              } bg-clip-text text-transparent animate-pulse`}
+              } bg-clip-text text-transparent`}
             >
               {renderAccentContent(currentAccentWord)}
             </span>

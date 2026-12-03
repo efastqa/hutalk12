@@ -462,12 +462,12 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({
         )}
 
         {isAnyCategoryActive && (
-          <div className="mt-2.5 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-50/90 dark:bg-orange-950/60 border border-[#FF5A36]/40 backdrop-blur-xs text-xs text-[#FF5A36] font-bold shadow-xs">
+          <div className="mt-2.5 inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-orange-50/90 dark:bg-orange-950/50 border border-[#FF5A36]/30 text-xs text-[#FF5A36] font-semibold">
             <span>Filtering by: {currentCategory}</span>
             <button
               type="button"
               onClick={() => onSelectCategory('All', '')}
-              className="hover:underline flex items-center gap-1 ml-1 cursor-pointer font-extrabold"
+              className="hover:underline flex items-center gap-1 ml-1 cursor-pointer font-bold"
               title="Reset category filter"
             >
               <RotateCcw className="w-3 h-3" />
@@ -477,11 +477,8 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({
         )}
       </motion.div>
 
-      {/* 3. 4-Column Category Grid Matching Attached Screenshot with Frosted Glass & 3D Depth */}
-      <div className="bg-white/90 dark:bg-[#12141D]/90 backdrop-blur-xl rounded-3xl p-5 sm:p-7 lg:p-8 border border-gray-200/80 dark:border-white/10 shadow-xl dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] relative overflow-hidden">
-        {/* Subtle top ambient glow */}
-        <div className="absolute -top-20 left-1/2 -translate-x-1/2 w-96 h-32 bg-[#FF5A36]/10 dark:bg-[#FF5A36]/15 blur-3xl pointer-events-none rounded-full" />
-
+      {/* 3. Architectural Category Grid */}
+      <div className="bg-white dark:bg-[#151822] rounded-2xl p-5 sm:p-7 lg:p-8 border border-gray-200 dark:border-white/10 shadow-xs relative overflow-hidden">
         <div className="relative grid grid-cols-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-6 gap-x-2 sm:gap-x-4 md:gap-x-5 gap-y-5 sm:gap-y-7">
           {CATEGORIES_ITEMS.map((cat, idx) => {
             const isActive =
@@ -493,25 +490,25 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({
               <motion.button
                 key={cat.key}
                 type="button"
-                initial={{ opacity: 0, y: 12 }}
+                initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.25, delay: idx * 0.025 }}
-                whileHover={{ y: -4 }}
-                whileTap={{ scale: 0.96 }}
+                transition={{ duration: 0.22, delay: idx * 0.02 }}
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.97 }}
                 onClick={() => handleCategoryClick(cat)}
                 className={`relative flex flex-col items-center justify-start text-center cursor-pointer select-none group p-1.5 sm:p-2 rounded-2xl transition-all duration-200 ${
                   isActive
-                    ? 'bg-gradient-to-b from-[#FF5A36]/12 to-transparent dark:from-[#FF5A36]/20 dark:to-transparent border border-[#FF5A36]/50 shadow-md shadow-[#FF5A36]/10'
-                    : 'hover:bg-gray-50/90 dark:hover:bg-[#1A1E2B] hover:shadow-md hover:shadow-black/5 dark:hover:shadow-black/40 border border-transparent hover:border-gray-200/80 dark:hover:border-white/10'
+                    ? 'bg-[#FF5A36]/8 dark:bg-[#FF5A36]/15 border border-[#FF5A36]/45'
+                    : 'hover:bg-gray-50 dark:hover:bg-[#1B1F2D] border border-transparent hover:border-gray-200/80 dark:hover:border-white/10'
                 }`}
                 title={`Browse ${cat.label} (${count} ads)`}
               >
-                {/* Uniform Modern 3D Studio Squircle Frame (Seamless Dark-Mode Studio Halo + Crisp Light Studio) */}
+                {/* Uniform Modern 3D Studio Squircle Frame */}
                 <div
-                  className={`relative w-14 h-14 sm:w-[72px] sm:h-[72px] md:w-20 md:h-20 rounded-2xl sm:rounded-[22px] bg-white dark:bg-[#191E2C] dark:bg-[radial-gradient(circle_at_center,rgba(216,223,235,0.92)_0%,rgba(122,135,156,0.58)_58%,rgba(25,30,44,0.98)_100%)] border overflow-hidden mb-1.5 transition-all duration-200 flex items-center justify-center ${
+                  className={`relative w-14 h-14 sm:w-[72px] sm:h-[72px] md:w-20 md:h-20 rounded-2xl bg-white dark:bg-[#191E2C] dark:bg-[radial-gradient(circle_at_center,rgba(216,223,235,0.92)_0%,rgba(122,135,156,0.58)_58%,rgba(25,30,44,0.98)_100%)] border overflow-hidden mb-1.5 transition-all duration-200 flex items-center justify-center ${
                     isActive
-                      ? 'border-[#FF5A36] ring-2 ring-[#FF5A36] ring-offset-2 ring-offset-white dark:ring-offset-[#12141D] shadow-lg shadow-[#FF5A36]/20 scale-[1.03]'
-                      : 'border-gray-200/80 dark:border-white/10 shadow-[0_6px_16px_rgba(15,23,42,0.06)] dark:shadow-[0_10px_22px_rgba(0,0,0,0.45)] group-hover:shadow-lg group-hover:border-[#FF5A36]/40 dark:group-hover:border-[#FF5A36]/50'
+                      ? 'border-[#FF5A36] ring-2 ring-[#FF5A36] ring-offset-2 ring-offset-white dark:ring-offset-[#151822] shadow-sm'
+                      : 'border-gray-200/80 dark:border-white/10 shadow-2xs group-hover:shadow-sm group-hover:border-[#FF5A36]/40 dark:group-hover:border-[#FF5A36]/50'
                   }`}
                 >
                   {failedImages[cat.key] ? (
@@ -525,7 +522,7 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({
                     <img
                       src={imageOverrides[cat.key] || cat.image}
                       alt={cat.label}
-                      className="w-full h-full object-cover dark:mix-blend-multiply dark:contrast-[1.06] dark:brightness-[1.05] group-hover:scale-110 transition-transform duration-300 ease-out select-none pointer-events-none"
+                      className="w-full h-full object-cover dark:mix-blend-multiply dark:contrast-[1.06] dark:brightness-[1.05] group-hover:scale-105 transition-transform duration-300 ease-out select-none pointer-events-none"
                       loading="eager"
                       decoding="async"
                       onError={() => {
@@ -547,7 +544,7 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({
 
                 {/* Category Label */}
                 <span
-                  className={`text-[11px] sm:text-[13px] font-bold tracking-tight leading-tight text-center transition-colors mt-0.5 line-clamp-2 ${
+                  className={`text-xs sm:text-[13px] font-semibold tracking-tight leading-tight text-center transition-colors mt-0.5 line-clamp-2 ${
                     isActive
                       ? 'text-[#FF5A36] dark:text-[#FF7A59]'
                       : 'text-gray-900 dark:text-gray-100 group-hover:text-[#FF5A36] dark:group-hover:text-[#FF5A36]'
@@ -558,13 +555,13 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({
 
                 {/* Unboxed Ads Count Metadata */}
                 <span
-                  className={`text-[10px] sm:text-[11px] font-medium mt-0.5 transition-colors tabular-nums ${
+                  className={`text-[11px] sm:text-xs font-medium mt-0.5 transition-colors tabular-nums ${
                     isActive ? 'text-[#FF5A36]/90 dark:text-[#FF7A59]/90' : 'text-gray-500 dark:text-gray-400'
                   }`}
                 >
                   {count} ads
                   {cat.isNew && (
-                    <span className="text-[#FF5A36] dark:text-[#FF7A59] font-bold">
+                    <span className="text-[#FF5A36] dark:text-[#FF7A59] font-semibold">
                       {' · '}New
                     </span>
                   )}
@@ -580,21 +577,20 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({
             <motion.button
               type="button"
               id="category-hot-news-icon-btn"
-              whileHover={{ y: -4 }}
-              whileTap={{ scale: 0.96 }}
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.97 }}
               onClick={onOpenHotNews}
-              className="relative flex flex-col items-center justify-start text-center cursor-pointer select-none group p-2 rounded-2xl transition-all duration-200 hover:bg-gray-50/90 dark:hover:bg-[#1A1E2B] hover:shadow-md hover:shadow-black/5 dark:hover:shadow-black/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-500/30 shrink-0"
+              className="relative flex flex-col items-center justify-start text-center cursor-pointer select-none group p-2 rounded-2xl transition-all duration-200 hover:bg-gray-50 dark:hover:bg-[#1B1F2D] border border-transparent hover:border-gray-200 dark:hover:border-white/10 shrink-0"
               title="Open Sri Lanka Live Hot News"
             >
-              {/* Same Uniform 3D Studio Squircle Frame */}
-              <div className="relative w-14 h-14 sm:w-[72px] sm:h-[72px] md:w-20 md:h-20 rounded-2xl sm:rounded-[22px] bg-white dark:bg-[#191E2C] dark:bg-[radial-gradient(circle_at_center,rgba(216,223,235,0.92)_0%,rgba(122,135,156,0.58)_58%,rgba(25,30,44,0.98)_100%)] border border-rose-200/80 dark:border-white/10 overflow-hidden mb-1.5 shadow-[0_6px_16px_rgba(244,63,94,0.08)] dark:shadow-[0_10px_22px_rgba(0,0,0,0.45)] group-hover:shadow-lg group-hover:border-rose-400/50 transition-all duration-200 flex items-center justify-center">
+              <div className="relative w-14 h-14 sm:w-[72px] sm:h-[72px] md:w-20 md:h-20 rounded-2xl bg-white dark:bg-[#191E2C] dark:bg-[radial-gradient(circle_at_center,rgba(216,223,235,0.92)_0%,rgba(122,135,156,0.58)_58%,rgba(25,30,44,0.98)_100%)] border border-gray-200/80 dark:border-white/10 overflow-hidden mb-1.5 shadow-2xs group-hover:shadow-sm group-hover:border-rose-400/50 transition-all duration-200 flex items-center justify-center">
                 {hotNewsFailed ? (
                   <Flame className="w-7 h-7 sm:w-8 sm:h-8 text-rose-500" />
                 ) : (
                   <img
                     src={HOT_NEWS_ICON_SRC}
                     alt="Sri Lanka Hot News"
-                    className="w-full h-full object-cover dark:mix-blend-multiply dark:contrast-[1.06] dark:brightness-[1.05] group-hover:scale-110 transition-transform duration-300 ease-out select-none pointer-events-none"
+                    className="w-full h-full object-cover dark:mix-blend-multiply dark:contrast-[1.06] dark:brightness-[1.05] group-hover:scale-105 transition-transform duration-300 ease-out select-none pointer-events-none"
                     loading="eager"
                     decoding="async"
                     onError={() => setHotNewsFailed(true)}
@@ -602,42 +598,39 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({
                 )}
               </div>
 
-              {/* Label */}
-              <span className="text-xs sm:text-[13px] font-bold tracking-tight leading-tight text-center text-gray-900 dark:text-gray-100 group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors mt-0.5">
+              <span className="text-xs sm:text-[13px] font-semibold tracking-tight leading-tight text-center text-gray-900 dark:text-gray-100 group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors mt-0.5">
                 Hot News
               </span>
 
-              {/* Live Count */}
-              <span className="text-[10px] sm:text-[11px] font-semibold mt-0.5 text-emerald-600 dark:text-emerald-400 tabular-nums">
+              <span className="text-[11px] sm:text-xs font-medium mt-0.5 text-emerald-600 dark:text-emerald-400 tabular-nums">
                 {hotNewsArticles.length > 0
                   ? `${hotNewsArticles.length} live`
                   : isLoadingHotNews
                   ? 'Updating...'
                   : 'Sri Lanka'}
-                <span className="text-rose-600 dark:text-rose-400 font-bold"> · Live</span>
+                <span className="text-rose-600 dark:text-rose-400 font-semibold"> · Live</span>
               </span>
             </motion.button>
 
-            {/* Live Integrated Sri Lanka Headline Pill beside the Icon */}
             <button
               type="button"
               onClick={onOpenHotNews}
-              className="group w-full sm:w-auto sm:max-w-lg flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-gray-50/90 dark:bg-[#191C28] hover:bg-rose-50/70 dark:hover:bg-[#221A22] border border-gray-200/80 dark:border-white/10 hover:border-rose-300 dark:hover:border-rose-500/40 text-left transition-all cursor-pointer"
+              className="group w-full sm:w-auto sm:max-w-lg flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-gray-50 dark:bg-[#191C28] hover:bg-gray-100/80 dark:hover:bg-[#1E2231] border border-gray-200/80 dark:border-white/10 hover:border-rose-300/70 dark:hover:border-rose-500/40 text-left transition-colors cursor-pointer"
             >
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">
-                  <Flame className="w-3 h-3 fill-current shrink-0" />
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                  <Flame className="w-3.5 h-3.5 fill-current shrink-0" />
                   <span>Sri Lanka Live</span>
                   {currentLiveHeadline && (
                     <>
                       <span aria-hidden="true" className="text-gray-300 dark:text-gray-600">·</span>
-                      <span className="text-gray-500 dark:text-gray-400 truncate font-semibold normal-case tracking-normal">
+                      <span className="text-gray-500 dark:text-gray-400 truncate font-medium normal-case tracking-normal">
                         {currentLiveHeadline.source}
                       </span>
                     </>
                   )}
                 </div>
-                <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors line-clamp-1 mt-0.5">
+                <p className="text-xs sm:text-sm font-semibold text-gray-900 dark:text-white group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors line-clamp-1 mt-0.5">
                   {currentLiveHeadline
                     ? currentLiveHeadline.title
                     : isLoadingHotNews

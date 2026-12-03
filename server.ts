@@ -5247,6 +5247,12 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
     res.json({ success: true });
   });
 
+  const isAdminHeaderAuthorized = (req: express.Request): boolean => {
+    const roleHeader = String(req.headers['x-admin-role'] || '').trim().toLowerCase();
+    const passHeader = String(req.headers['x-admin-password'] || '').trim();
+    return roleHeader === 'admin' || (passHeader.length > 0 && passHeader === getAdminPassword());
+  };
+
   app.get('/api/video-reels', (req, res) => {
     const sorted = [...videoReelsCache].sort(
       (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
@@ -5255,6 +5261,9 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
   });
 
   app.post('/api/video-reels', (req, res) => {
+    if (!isAdminHeaderAuthorized(req)) {
+      return res.status(403).json({ error: 'Only Administrators can post Video Stories & Inspection Reels.' });
+    }
     const data = req.body || {};
     const id = data.id || `reel_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const newReel: VideoReelItem = {
@@ -5266,7 +5275,7 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
       price: typeof data.price === 'number' ? data.price : Number(data.price) || 0,
       location: data.location || 'Colombo',
       district: data.district || 'Colombo',
-      sellerName: data.sellerName || 'HUTA Seller',
+      sellerName: data.sellerName || 'HUTA Admin',
       phone: data.phone || '',
       isVerified: Boolean(data.isVerified),
       specsSummary: data.specsSummary || (data.category ? `${data.category} • ${data.location || 'Sri Lanka'}` : ''),
@@ -5288,6 +5297,9 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
   });
 
   app.put('/api/video-reels/:id', (req, res) => {
+    if (!isAdminHeaderAuthorized(req)) {
+      return res.status(403).json({ error: 'Only Administrators can manage Video Stories & Inspection Reels.' });
+    }
     const idx = videoReelsCache.findIndex((r) => r.id === req.params.id);
     if (idx === -1) {
       return res.status(404).json({ error: 'Video reel not found' });
@@ -5304,6 +5316,9 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
   });
 
   app.put('/api/video-reels/:id/toggle', (req, res) => {
+    if (!isAdminHeaderAuthorized(req)) {
+      return res.status(403).json({ error: 'Only Administrators can manage Video Stories & Inspection Reels.' });
+    }
     const idx = videoReelsCache.findIndex((r) => r.id === req.params.id);
     if (idx === -1) {
       return res.status(404).json({ error: 'Video reel not found' });
@@ -5320,6 +5335,9 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
   });
 
   app.delete('/api/video-reels/:id', (req, res) => {
+    if (!isAdminHeaderAuthorized(req)) {
+      return res.status(403).json({ error: 'Only Administrators can delete Video Stories & Inspection Reels.' });
+    }
     const idx = videoReelsCache.findIndex((r) => r.id === req.params.id);
     if (idx !== -1) {
       videoReelsCache.splice(idx, 1);
@@ -5755,12 +5773,6 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
     broadcastDonationsUpdate('delete', undefined, req.params.id);
     res.json({ success: true });
   });
-
-  const isAdminHeaderAuthorized = (req: express.Request): boolean => {
-    const roleHeader = String(req.headers['x-admin-role'] || '').trim().toLowerCase();
-    const passHeader = String(req.headers['x-admin-password'] || '').trim();
-    return roleHeader === 'admin' || (passHeader.length > 0 && passHeader === getAdminPassword());
-  };
 
   // -------------------------------------------------------------
   // HUTA IN "Society" Community Medical, Education & Relief Hub

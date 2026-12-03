@@ -150,7 +150,7 @@ interface QuickCreateMenuProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectCategory: (category?: string) => void;
-  onSelectVideoReel: () => void;
+  onSelectVideoReel?: () => void;
   onSelectEStore: () => void;
   onSelectBuyerRequest?: () => void;
 }
@@ -291,27 +291,29 @@ export const QuickCreateMenu: React.FC<QuickCreateMenuProps> = ({
                   Other formats & storefronts
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={onSelectVideoReel}
-                    className="group flex items-center justify-between gap-3 p-3.5 min-h-[56px] rounded-2xl border border-gray-200/90 dark:border-white/10 bg-gray-50/80 dark:bg-[#191D2B] hover:border-[#FF5A36] dark:hover:border-[#FF5A36] text-left transition-all cursor-pointer active:scale-[0.98]"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-gray-900 dark:bg-white/10 text-white flex items-center justify-center shrink-0">
-                        <Video className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white truncate">
-                          Video Story Reel
+                <div className={`grid grid-cols-1 ${onSelectVideoReel ? 'sm:grid-cols-2' : ''} gap-2.5`}>
+                  {onSelectVideoReel && (
+                    <button
+                      type="button"
+                      onClick={onSelectVideoReel}
+                      className="group flex items-center justify-between gap-3 p-3.5 min-h-[56px] rounded-2xl border border-gray-200/90 dark:border-white/10 bg-gray-50/80 dark:bg-[#191D2B] hover:border-[#FF5A36] dark:hover:border-[#FF5A36] text-left transition-all cursor-pointer active:scale-[0.98]"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-gray-900 dark:bg-white/10 text-white flex items-center justify-center shrink-0">
+                          <Video className="w-4 h-4" />
                         </div>
-                        <div className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
-                          15s walkthrough clip
+                        <div className="min-w-0">
+                          <div className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white truncate">
+                            Video Story Reel
+                          </div>
+                          <div className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
+                            15s walkthrough clip (Admin)
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-[#FF5A36] shrink-0 transition-colors" />
-                  </button>
+                      <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-[#FF5A36] shrink-0 transition-colors" />
+                    </button>
+                  )}
 
                   <button
                     type="button"

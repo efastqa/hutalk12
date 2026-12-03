@@ -3218,6 +3218,9 @@ For quick inquiries, call or send a message via WhatsApp!`;
   },
 
   async createVideoReel(data: Partial<VideoReelItem>): Promise<VideoReelItem> {
+    if (!api.isAdmin()) {
+      throw new Error('Restricted: Only Administrators can post Video Stories & Inspection Reels.');
+    }
     const id = data.id || `reel_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const newReel: VideoReelItem = {
       id,
@@ -3228,7 +3231,7 @@ For quick inquiries, call or send a message via WhatsApp!`;
       price: typeof data.price === 'number' ? data.price : 0,
       location: data.location || 'Colombo',
       district: data.district || 'Colombo',
-      sellerName: data.sellerName || 'HUTA Seller',
+      sellerName: data.sellerName || 'HUTA Admin',
       phone: data.phone || '',
       isVerified: Boolean(data.isVerified),
       specsSummary: data.specsSummary || (data.category ? `${data.category} • ${data.location || 'Sri Lanka'}` : ''),
@@ -3256,7 +3259,10 @@ For quick inquiries, call or send a message via WhatsApp!`;
     try {
       const res = await fetch(`${API_BASE}/video-reels`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-role': 'admin',
+        },
         body: JSON.stringify(newReel),
       });
       if (res.ok) apiSaved = true;
@@ -3282,6 +3288,9 @@ For quick inquiries, call or send a message via WhatsApp!`;
   },
 
   async updateVideoReel(id: string, data: Partial<VideoReelItem>): Promise<VideoReelItem> {
+    if (!api.isAdmin()) {
+      throw new Error('Restricted: Only Administrators can manage Video Stories & Inspection Reels.');
+    }
     if (!isFirestoreQuotaActive()) {
       try {
         await setDoc(doc(db, 'video_reels', id), sanitizeForFirestore(data), { merge: true });
@@ -3295,7 +3304,10 @@ For quick inquiries, call or send a message via WhatsApp!`;
     try {
       await fetch(`${API_BASE}/video-reels/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-role': 'admin',
+        },
         body: JSON.stringify(data),
       });
     } catch {
@@ -3318,6 +3330,9 @@ For quick inquiries, call or send a message via WhatsApp!`;
   },
 
   async toggleVideoReel(id: string): Promise<VideoReelItem> {
+    if (!api.isAdmin()) {
+      throw new Error('Restricted: Only Administrators can manage Video Stories & Inspection Reels.');
+    }
     const all = await this.getVideoReels();
     const target = all.find((r) => r.id === id);
     const nextActive = target ? target.isActive === false : false;
@@ -3325,6 +3340,9 @@ For quick inquiries, call or send a message via WhatsApp!`;
   },
 
   async deleteVideoReel(id: string): Promise<{ success: boolean }> {
+    if (!api.isAdmin()) {
+      throw new Error('Restricted: Only Administrators can delete Video Stories & Inspection Reels.');
+    }
     if (!isFirestoreQuotaActive()) {
       try {
         await deleteDoc(doc(db, 'video_reels', id));
@@ -3336,7 +3354,12 @@ For quick inquiries, call or send a message via WhatsApp!`;
     }
 
     try {
-      await fetch(`${API_BASE}/video-reels/${id}`, { method: 'DELETE' });
+      await fetch(`${API_BASE}/video-reels/${id}`, {
+        method: 'DELETE',
+        headers: {
+          'x-admin-role': 'admin',
+        },
+      });
     } catch {
       // Standalone
     }
