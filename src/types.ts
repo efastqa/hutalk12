@@ -10,6 +10,7 @@ export interface Listing {
   phone: string;
   image: string;
   images?: string[];
+  imagesCount?: number;
   description: string;
   status: 'approved' | 'pending' | 'rejected';
   isFeatured: boolean;

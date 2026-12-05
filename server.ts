@@ -747,7 +747,22 @@ function saveBase64ImageToUploadsSync(dataUrl: string, idPrefix: string): string
   }
 }
 
-function fitListingForFirestoreServer(clean: Record<string, any>, maxBytes = 850000): Record<string, any> {
+function toCompactListing(item: Listing): Listing & { imagesCount: number } {
+  const fullImgs = Array.isArray(item.images) && item.images.length > 0
+    ? item.images
+    : item.image
+    ? [item.image]
+    : [];
+  const cover = item.image || fullImgs[0] || '';
+  return {
+    ...item,
+    image: cover,
+    images: cover ? [cover] : [],
+    imagesCount: fullImgs.length,
+  };
+}
+
+function fitListingForFirestoreServer(clean: Record<string, any>, maxBytes = 420000): Record<string, any> {
   const bytes = (obj: unknown) => Buffer.byteLength(JSON.stringify(obj), 'utf8');
   if (bytes(clean) <= maxBytes) return clean;
 
@@ -2475,7 +2490,7 @@ async function startServer() {
       type: 'init',
       listing: null,
       deletedId: null,
-      listings: sortListingsNewestFirst(listingsCache),
+      listings: sortListingsNewestFirst(listingsCache).map(toCompactListing),
       syncedAt: new Date().toISOString(),
     });
     try {
@@ -2502,7 +2517,7 @@ async function startServer() {
 
   // GET /api/listings
   app.get('/api/listings', (req, res) => {
-    const { status, category, location, search, minPrice, maxPrice, sort, userId } = req.query;
+    const { status, category, location, search, minPrice, maxPrice, sort, userId, compact, limit, offset } = req.query;
 
     let result = [...listingsCache];
 
@@ -2556,6 +2571,17 @@ async function startServer() {
           new Date(b.createdAt || b.date || 0).getTime() -
           new Date(a.createdAt || a.date || 0).getTime()
       );
+    }
+
+    // Optional pagination
+    const parsedOffset = offset !== undefined ? Math.max(0, parseInt(String(offset), 10) || 0) : 0;
+    const parsedLimit = limit !== undefined ? Math.max(1, parseInt(String(limit), 10) || 0) : 0;
+    if (parsedOffset > 0 || parsedLimit > 0) {
+      result = parsedLimit > 0 ? result.slice(parsedOffset, parsedOffset + parsedLimit) : result.slice(parsedOffset);
+    }
+
+    if (compact === '1' || compact === 'true') {
+      return res.json(result.map(toCompactListing));
     }
 
     res.json(result);

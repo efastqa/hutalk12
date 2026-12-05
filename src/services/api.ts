@@ -114,7 +114,7 @@ async function shrinkDataUrlInBrowser(dataUrl: string, maxDim: number, quality: 
 async function fitListingWithinFirestoreBudget(
   listing: Record<string, any>,
   uploadFn?: (imgData: string, name?: string) => Promise<{ url?: string }>,
-  maxBytes = 820000
+  maxBytes = 420000
 ): Promise<Record<string, any>> {
   const candidate: Record<string, any> = sanitizeForFirestore(listing);
   if (estimateJsonBytes(candidate) <= maxBytes) {
@@ -396,7 +396,7 @@ export const api = {
 
     const fetchRestListings = async (): Promise<Listing[]> => {
       try {
-        const res = await fetch(`${API_BASE}/listings?status=all`, { cache: 'no-store' });
+        const res = await fetch(`${API_BASE}/listings?status=all&compact=1`, { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data)) {
@@ -615,6 +615,9 @@ export const api = {
     maxPrice?: number;
     sort?: string;
     userId?: string;
+    limit?: number;
+    offset?: number;
+    compact?: boolean;
   }): Promise<Listing[]> {
     let listings: Listing[] = [];
 
@@ -651,6 +654,9 @@ export const api = {
       if (params?.maxPrice !== undefined) searchParams.set('maxPrice', params.maxPrice.toString());
       if (params?.sort) searchParams.set('sort', params.sort);
       if (params?.userId) searchParams.set('userId', params.userId);
+      if (params?.limit !== undefined) searchParams.set('limit', params.limit.toString());
+      if (params?.offset !== undefined) searchParams.set('offset', params.offset.toString());
+      searchParams.set('compact', params?.compact === false ? '0' : '1');
 
       const res = await fetch(`${API_BASE}/listings?${searchParams.toString()}`, { cache: 'no-store' });
       if (res.ok) {
@@ -665,7 +671,12 @@ export const api = {
                 const apiTs = new Date(l.updatedAt || l.createdAt || l.date || 0).getTime();
                 const fsTs = new Date(existing.updatedAt || existing.createdAt || existing.date || 0).getTime();
                 if (apiTs >= fsTs) {
-                  listingMap.set(l.id, l);
+                  // Preserve full Firestore gallery if REST returned compact single cover image
+                  const mergedImages =
+                    (l.images?.length || 0) <= 1 && (existing.images?.length || 0) > 1
+                      ? existing.images
+                      : l.images;
+                  listingMap.set(l.id, { ...l, images: mergedImages });
                 }
               }
             }

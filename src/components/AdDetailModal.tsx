@@ -109,8 +109,12 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
   const [checkOutDate, setCheckOutDate] = useState<string>(() => getFutureDateStr(3));
   const [stayGuests, setStayGuests] = useState<number>(2);
 
+  const [hydratedGallery, setHydratedGallery] = useState<string[] | null>(null);
+
   const gallery =
-    listing?.images && listing.images.length > 0
+    hydratedGallery && hydratedGallery.length > 0
+      ? hydratedGallery
+      : listing?.images && listing.images.length > 0
       ? listing.images
       : listing?.image
       ? [listing.image]
@@ -118,6 +122,7 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
 
   useEffect(() => {
     setActiveIdx(0);
+    setHydratedGallery(null);
     setIsVideoActive(Boolean(listing?.videoUrl && (!listing.images || listing.images.length === 0)));
     setIsZoomOpen(false);
     setIsReportModalOpen(false);
@@ -127,6 +132,24 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
     setCheckInDate(getFutureDateStr(1));
     setCheckOutDate(getFutureDateStr(3));
     setStayGuests(2);
+
+    if (
+      listing?.id &&
+      (listing.imagesCount || 0) > (listing.images?.length || 0)
+    ) {
+      let cancelled = false;
+      api
+        .getListingById(listing.id)
+        .then((full) => {
+          if (!cancelled && full?.images && full.images.length > 1) {
+            setHydratedGallery(full.images);
+          }
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
+    }
   }, [listing?.id]);
 
   useEffect(() => {

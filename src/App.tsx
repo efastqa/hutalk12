@@ -1285,10 +1285,19 @@ export default function App() {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   };
 
-  const handleEditListing = (listing: Listing) => {
+  const handleEditListing = async (listing: Listing) => {
     setSelectedListing(null);
     setQuickCreateCategory(undefined);
-    setEditingListing(listing);
+    let targetListing = listing;
+    if ((listing.imagesCount || 0) > (listing.images?.length || 0)) {
+      try {
+        const full = await api.getListingById(listing.id);
+        if (full && full.id) targetListing = full;
+      } catch {
+        // Fallback to existing listing object
+      }
+    }
+    setEditingListing(targetListing);
     setIsPostAdOpen(true);
   };
 
