@@ -10,7 +10,7 @@ import {
   query,
   where,
 } from 'firebase/firestore';
-import { db, OperationType, handleFirestoreError } from '../firebase';
+import { db, OperationType, handleFirestoreError, isFirestoreCooldownActive, recordFirestoreUnavailableError } from '../firebase';
 import { Listing, User, EventItem, HeroAd, HeroAdSettings, PromoSlide, PromoSlidesSettings, HotNewsResponse, ListingReview, ListingReport, SmsGatewayStatus, CustomDomainStatus, AdminConfig, TwoFactorChallenge, VideoReelItem, EStore, EStoreProduct, BuyerRequest, BuyerRequestOffer, BuyerRequestStatus, BuyerRequestUrgency, DonationCause, DonationCategory, DonationUrgency, DonationStatus, DonationPledge, DonationPledgeType, TravelBooking, TravelPackageCategory, TravelPackageConfig, TravelVehicleTier, TravelBookingStatus, TravelPricingConfig, TravelVendor, TravelVendorReviewStatus, TravelVendorSpecialty, SocietyHelpCategory, SocietyHelpUrgency, SocietyHelpStatus, SocietyReviewStatus, SocietyProofType, SocietyProofDocument, SocietyHelpOffer, SocietyHelpRequest, CommunityAlert, SriLankaDailyRatesPayload } from '../types';
 import { DEFAULT_TRAVEL_CONFIG } from '../utils/travelPricing';
 
@@ -295,32 +295,13 @@ async function fitSocietyRequestWithinFirestoreBudget(
   return sanitizeForFirestore(candidate);
 }
 
-// Prevent repeated Firestore hits during daily free-tier quota exhaustion (10-min cooldown)
-let firestoreQuotaCooldownUntil = 0;
-
-function isQuotaError(err: any): boolean {
-  const msg = `${err?.code || ''} ${err?.message || String(err || '')}`.toLowerCase();
-  return (
-    msg.includes('resource-exhausted') ||
-    msg.includes('quota exceeded') ||
-    msg.includes('free daily read')
-  );
-}
-
+// Prevent repeated Firestore hits during daily quota exhaustion or offline/billing cooldown (10-min cooldown)
 function isFirestoreQuotaActive(): boolean {
-  return Date.now() < firestoreQuotaCooldownUntil;
+  return isFirestoreCooldownActive();
 }
 
 function recordFirestoreError(err: any): boolean {
-  if (isQuotaError(err)) {
-    const firstTrigger = !isFirestoreQuotaActive();
-    firestoreQuotaCooldownUntil = Date.now() + 10 * 60 * 1000;
-    if (firstTrigger) {
-      console.warn('[Firestore] Daily quota exceeded — switching to backend REST API & local cache for 10 minutes.');
-    }
-    return true;
-  }
-  return false;
+  return recordFirestoreUnavailableError(err);
 }
 
 export const api = {

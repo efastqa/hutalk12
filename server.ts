@@ -11,6 +11,7 @@ import {
   doc,
   getDocs,
   getDoc,
+  getDocFromServer,
   setDoc,
   deleteDoc,
   onSnapshot,
@@ -48,7 +49,9 @@ console.error = (...args: any[]) => {
     fullText.includes('Timed out waiting for new targets') ||
     (fullText.includes('@firebase/firestore') && fullText.includes('CANCELLED')) ||
     (fullText.includes('GrpcConnection') && fullText.includes('CANCELLED')) ||
-    fullText.includes('cancelling stream')
+    fullText.includes('cancelling stream') ||
+    fullText.includes('Could not reach Cloud Firestore backend') ||
+    fullText.includes('requires billing to be enabled')
   ) {
     console.debug('[Firestore Stream Notice]', ...args);
     return;
@@ -785,161 +788,233 @@ function fitListingForFirestoreServer(clean: Record<string, any>, maxBytes = 420
   return copy;
 }
 
+let firestoreCooldownUntil = 0;
+let firestoreOfflineLogged = false;
+
+function isFirestoreUnavailableError(err: any): boolean {
+  const msg = `${err?.code || ''} ${err?.message || String(err || '')}`.toLowerCase();
+  return (
+    msg.includes('resource-exhausted') ||
+    msg.includes('quota exceeded') ||
+    msg.includes('free daily') ||
+    msg.includes('client is offline') ||
+    msg.includes('unavailable') ||
+    msg.includes('requires billing') ||
+    msg.includes('billing to be enabled') ||
+    msg.includes('permission-denied') ||
+    msg.includes('could not reach cloud firestore')
+  );
+}
+
+function markFirestoreUnavailable(err: any, context?: string): boolean {
+  if (!isFirestoreUnavailableError(err)) return false;
+  firestoreCooldownUntil = Date.now() + 10 * 60 * 1000;
+  if (!firestoreOfflineLogged) {
+    firestoreOfflineLogged = true;
+    console.log(`[Firestore] Cloud sync paused (${context || 'unavailable'}): serving from local persistent storage.`);
+  }
+  return true;
+}
+
+function canUseFirestore(): boolean {
+  return Boolean(firestoreDb) && Date.now() >= firestoreCooldownUntil;
+}
+
 function persistListingToFirestore(listing: Listing) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   const clean = fitListingForFirestoreServer(sanitizeForFirestoreServer(listing));
   setDoc(doc(firestoreDb, 'listings', listing.id), clean).catch((err) => {
-    console.warn('[Firestore] persist listing error:', err);
+    if (!markFirestoreUnavailable(err, 'persist listing')) {
+      console.warn('[Firestore] persist listing error:', err?.message || err);
+    }
   });
 }
 
 function deleteListingFromFirestore(id: string) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   deleteDoc(doc(firestoreDb, 'listings', id)).catch((err) => {
-    console.warn('[Firestore] delete listing error:', err);
+    if (!markFirestoreUnavailable(err, 'delete listing')) {
+      console.warn('[Firestore] delete listing error:', err?.message || err);
+    }
   });
 }
 
 function persistAdminConfigToFirestore(cfg: { password?: string; autoApprove?: boolean; twoFactorEnabled?: boolean; twoFactorPhone?: string; twoFactorMethod?: string }) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   setDoc(doc(firestoreDb, 'admin_config', 'main'), { ...cfg, updatedAt: new Date().toISOString() }, { merge: true }).catch((err) => {
-    console.warn('[Firestore] persist admin config error:', err);
+    if (!markFirestoreUnavailable(err, 'persist admin config')) {
+      console.warn('[Firestore] persist admin config error:', err?.message || err);
+    }
   });
 }
 
 function persistHeroAdsToFirestore(data: { settings: HeroAdSettings; ads: HeroAd[] }) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   const clean = sanitizeForFirestoreServer(data);
   setDoc(doc(firestoreDb, 'hero_ads', 'main'), {
     ...clean,
     updatedAt: new Date().toISOString(),
   }, { merge: true }).catch((err) => {
-    console.warn('[Firestore] persist hero ads error:', err);
+    if (!markFirestoreUnavailable(err, 'persist hero ads')) {
+      console.warn('[Firestore] persist hero ads error:', err?.message || err);
+    }
   });
 }
 
 function persistPromoSlidesToFirestore(data: { settings: PromoSlidesSettings; slides: PromoSlide[] }) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   const clean = sanitizeForFirestoreServer(data);
   setDoc(doc(firestoreDb, 'hero_ads', 'promo_slides'), {
     ...clean,
     updatedAt: new Date().toISOString(),
   }, { merge: true }).catch((err) => {
-    console.warn('[Firestore] persist promo slides error:', err);
+    if (!markFirestoreUnavailable(err, 'persist promo slides')) {
+      console.warn('[Firestore] persist promo slides error:', err?.message || err);
+    }
   });
 }
 
 function persistReviewToFirestore(review: ListingReview) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   const clean = sanitizeForFirestoreServer(review);
   setDoc(doc(firestoreDb, 'reviews', review.id), clean).catch((err) => {
-    console.warn('[Firestore] persist review error:', err);
+    if (!markFirestoreUnavailable(err, 'persist review')) {
+      console.warn('[Firestore] persist review error:', err?.message || err);
+    }
   });
 }
 
 function persistReportToFirestore(report: ListingReport) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   const clean = sanitizeForFirestoreServer(report);
   setDoc(doc(firestoreDb, 'reports', report.id), clean).catch((err) => {
-    console.warn('[Firestore] persist report error:', err);
+    if (!markFirestoreUnavailable(err, 'persist report')) {
+      console.warn('[Firestore] persist report error:', err?.message || err);
+    }
   });
 }
 
 function persistUserToFirestore(user: User) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   const clean = sanitizeForFirestoreServer(user);
   setDoc(doc(firestoreDb, 'users', user.id), clean, { merge: true }).catch((err) => {
-    console.warn('[Firestore] persist user error:', err);
+    if (!markFirestoreUnavailable(err, 'persist user')) {
+      console.warn('[Firestore] persist user error:', err?.message || err);
+    }
   });
 }
 
 function persistEStoreToFirestore(store: EStore) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   const clean = sanitizeForFirestoreServer(store);
   setDoc(doc(firestoreDb, 'estores', store.id), clean, { merge: true }).catch((err) => {
-    console.warn('[Firestore] persist e-store error:', err);
+    if (!markFirestoreUnavailable(err, 'persist e-store')) {
+      console.warn('[Firestore] persist e-store error:', err?.message || err);
+    }
   });
 }
 
 function deleteEStoreFromFirestore(id: string) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   deleteDoc(doc(firestoreDb, 'estores', id)).catch((err) => {
-    console.warn('[Firestore] delete e-store error:', err);
+    if (!markFirestoreUnavailable(err, 'delete e-store')) {
+      console.warn('[Firestore] delete e-store error:', err?.message || err);
+    }
   });
 }
 
 function persistVideoReelToFirestore(reel: VideoReelItem) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   const clean = sanitizeForFirestoreServer(reel);
   setDoc(doc(firestoreDb, 'video_reels', reel.id), clean, { merge: true }).catch((err) => {
-    console.warn('[Firestore] persist video reel error:', err);
+    if (!markFirestoreUnavailable(err, 'persist video reel')) {
+      console.warn('[Firestore] persist video reel error:', err?.message || err);
+    }
   });
 }
 
 function deleteVideoReelFromFirestore(id: string) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   deleteDoc(doc(firestoreDb, 'video_reels', id)).catch((err) => {
-    console.warn('[Firestore] delete video reel error:', err);
+    if (!markFirestoreUnavailable(err, 'delete video reel')) {
+      console.warn('[Firestore] delete video reel error:', err?.message || err);
+    }
   });
 }
 
 function persistBuyerRequestToFirestore(reqItem: BuyerRequest) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   const clean = sanitizeForFirestoreServer(reqItem);
   setDoc(doc(firestoreDb, 'buyer_requests', reqItem.id), clean, { merge: true }).catch((err) => {
-    console.warn('[Firestore] persist buyer request error:', err);
+    if (!markFirestoreUnavailable(err, 'persist buyer request')) {
+      console.warn('[Firestore] persist buyer request error:', err?.message || err);
+    }
   });
 }
 
 function deleteBuyerRequestFromFirestore(id: string) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   deleteDoc(doc(firestoreDb, 'buyer_requests', id)).catch((err) => {
-    console.warn('[Firestore] delete buyer request error:', err);
+    if (!markFirestoreUnavailable(err, 'delete buyer request')) {
+      console.warn('[Firestore] delete buyer request error:', err?.message || err);
+    }
   });
 }
 
 function persistDonationToFirestore(cause: DonationCause) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   const clean = sanitizeForFirestoreServer(cause);
   setDoc(doc(firestoreDb, 'donations', cause.id), clean, { merge: true }).catch((err) => {
-    console.warn('[Firestore] persist donation cause error:', err);
+    if (!markFirestoreUnavailable(err, 'persist donation cause')) {
+      console.warn('[Firestore] persist donation cause error:', err?.message || err);
+    }
   });
 }
 
 function deleteDonationFromFirestore(id: string) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   deleteDoc(doc(firestoreDb, 'donations', id)).catch((err) => {
-    console.warn('[Firestore] delete donation cause error:', err);
+    if (!markFirestoreUnavailable(err, 'delete donation cause')) {
+      console.warn('[Firestore] delete donation cause error:', err?.message || err);
+    }
   });
 }
 
 function persistSocietyRequestToFirestore(reqItem: SocietyHelpRequest) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   const clean = sanitizeForFirestoreServer(reqItem);
   setDoc(doc(firestoreDb, 'society_requests', reqItem.id), clean, { merge: true }).catch((err) => {
-    console.warn('[Firestore] persist society request error:', err);
+    if (!markFirestoreUnavailable(err, 'persist society request')) {
+      console.warn('[Firestore] persist society request error:', err?.message || err);
+    }
   });
 }
 
 function deleteSocietyRequestFromFirestore(id: string) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   deleteDoc(doc(firestoreDb, 'society_requests', id)).catch((err) => {
-    console.warn('[Firestore] delete society request error:', err);
+    if (!markFirestoreUnavailable(err, 'delete society request')) {
+      console.warn('[Firestore] delete society request error:', err?.message || err);
+    }
   });
 }
 
 function persistTravelBookingToFirestore(booking: TravelBooking) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   const clean = sanitizeForFirestoreServer(booking);
   setDoc(doc(firestoreDb, 'travel_bookings', booking.id), clean, { merge: true }).catch((err) => {
-    console.warn('[Firestore] persist travel booking error:', err);
+    if (!markFirestoreUnavailable(err, 'persist travel booking')) {
+      console.warn('[Firestore] persist travel booking error:', err?.message || err);
+    }
   });
 }
 
 function deleteTravelBookingFromFirestore(id: string) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   deleteDoc(doc(firestoreDb, 'travel_bookings', id)).catch((err) => {
-    console.warn('[Firestore] delete travel booking error:', err);
+    if (!markFirestoreUnavailable(err, 'delete travel booking')) {
+      console.warn('[Firestore] delete travel booking error:', err?.message || err);
+    }
   });
 }
 
@@ -1155,10 +1230,12 @@ const DEFAULT_TRAVEL_CONFIG: TravelPricingConfig = {
 };
 
 function persistTravelConfigToFirestore(cfg: TravelPricingConfig) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   const clean = sanitizeForFirestoreServer(cfg);
   setDoc(doc(firestoreDb, 'travel_config', 'main'), clean, { merge: true }).catch((err) => {
-    console.warn('[Firestore] persist travel config error:', err);
+    if (!markFirestoreUnavailable(err, 'persist travel config')) {
+      console.warn('[Firestore] persist travel config error:', err?.message || err);
+    }
   });
 }
 
@@ -1198,17 +1275,21 @@ function saveStoredTravelConfig(cfg: TravelPricingConfig) {
 }
 
 function persistTravelVendorToFirestore(vendor: TravelVendor) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   const clean = sanitizeForFirestoreServer(vendor);
   setDoc(doc(firestoreDb, 'travel_vendors', vendor.id), clean, { merge: true }).catch((err) => {
-    console.warn('[Firestore] persist travel vendor error:', err);
+    if (!markFirestoreUnavailable(err, 'persist travel vendor')) {
+      console.warn('[Firestore] persist travel vendor error:', err?.message || err);
+    }
   });
 }
 
 function deleteTravelVendorFromFirestore(id: string) {
-  if (!firestoreDb) return;
+  if (!canUseFirestore()) return;
   deleteDoc(doc(firestoreDb, 'travel_vendors', id)).catch((err) => {
-    console.warn('[Firestore] delete travel vendor error:', err);
+    if (!markFirestoreUnavailable(err, 'delete travel vendor')) {
+      console.warn('[Firestore] delete travel vendor error:', err?.message || err);
+    }
   });
 }
 
@@ -7333,15 +7414,20 @@ self.addEventListener('activate', function(event) {
   });
 
   // -------------------------------------------------------------
-  // Sync with Cloud Firestore in background (non-blocking & quota-aware)
+  // Sync with Cloud Firestore in background (non-blocking & quota/offline-aware)
   // -------------------------------------------------------------
   if (firestoreDb) {
-    const isQuotaExceededError = (err: any): boolean => {
-      const msg = `${err?.code || ''} ${err?.message || String(err)}`.toLowerCase();
-      return msg.includes('resource-exhausted') || msg.includes('quota exceeded') || msg.includes('free daily read');
-    };
+    const isQuotaExceededError = (err: any): boolean => markFirestoreUnavailable(err, 'sync');
 
     (async () => {
+      try {
+        await getDocFromServer(doc(firestoreDb, 'test', 'connection'));
+      } catch (connErr: any) {
+        if (markFirestoreUnavailable(connErr, 'startup probe')) {
+          return;
+        }
+      }
+
       try {
         const snap = await getDocs(collection(firestoreDb, 'listings'));
         if (!snap.empty) {

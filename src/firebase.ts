@@ -22,7 +22,9 @@ if (typeof window !== 'undefined' && window.console) {
       fullText.includes('Timed out waiting for new targets') ||
       (fullText.includes('@firebase/firestore') && fullText.includes('CANCELLED')) ||
       (fullText.includes('GrpcConnection') && fullText.includes('CANCELLED')) ||
-      fullText.includes('cancelling stream')
+      fullText.includes('cancelling stream') ||
+      fullText.includes('Could not reach Cloud Firestore backend') ||
+      fullText.includes('requires billing to be enabled')
     ) {
       console.debug('[Firestore Stream Notice]', ...args);
       return;
@@ -109,11 +111,43 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   }
 }
 
+let firestoreCooldownUntil = 0;
+let firestoreOfflineNoticeLogged = false;
+
+export function isFirestoreUnavailableError(err: unknown): boolean {
+  const msg = `${(err as any)?.code || ''} ${(err as any)?.message || String(err || '')}`.toLowerCase();
+  return (
+    msg.includes('resource-exhausted') ||
+    msg.includes('quota exceeded') ||
+    msg.includes('free daily') ||
+    msg.includes('client is offline') ||
+    msg.includes('unavailable') ||
+    msg.includes('requires billing') ||
+    msg.includes('billing to be enabled') ||
+    msg.includes('could not reach cloud firestore')
+  );
+}
+
+export function isFirestoreCooldownActive(): boolean {
+  return Date.now() < firestoreCooldownUntil;
+}
+
+export function recordFirestoreUnavailableError(err: unknown): boolean {
+  if (!isFirestoreUnavailableError(err)) return false;
+  firestoreCooldownUntil = Date.now() + 10 * 60 * 1000;
+  if (!firestoreOfflineNoticeLogged) {
+    firestoreOfflineNoticeLogged = true;
+    console.info('[Firestore] Cloud sync paused — using backend REST API & local cache.');
+  }
+  return true;
+}
+
 export async function testConnection() {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch {
-    // Graceful offline or quota fallback without noisy console errors
+  } catch (err) {
+    // Graceful offline, billing-disabled, or quota fallback without noisy console errors
+    recordFirestoreUnavailableError(err);
   }
 }
 
