@@ -20,6 +20,7 @@ import { VideoReelsSection } from './components/VideoReelsSection';
 import { DistrictCategorySeoBanner } from './components/DistrictCategoryDirectory';
 import type { PolicyTab } from './components/LegalPoliciesModal';
 import { testConnection } from './firebase';
+import { FestiveSnowfallOverlay } from './components/FestiveSnowfallOverlay';
 import {
   parseSeoRoute,
   buildListingSeoPath,
@@ -1540,6 +1541,9 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-[#0B0C10] text-[#0F172A] dark:text-[#F8FAFC] pb-16 lg:pb-0 transition-colors duration-200 overflow-x-clip w-full max-w-full">
+      {/* Festive Christmas & New Year Snow/Ice Drop Animation */}
+      <FestiveSnowfallOverlay />
+
       {/* Toast Notification Layer */}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 
