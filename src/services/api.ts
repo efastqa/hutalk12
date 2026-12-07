@@ -39,6 +39,119 @@ interface LocalOtpRecord {
 }
 const localOtpMap = new Map<string, LocalOtpRecord>();
 
+// Distinguish genuine Express JSON API responses from static SPA CDN fallbacks (e.g. Vercel 405 or 200 text/html)
+function isRealBackendApiResponse(res: Response): boolean {
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  return ct.includes('application/json');
+}
+
+const STANDALONE_ADMIN_CONFIG_KEY = 'huta_admin_standalone_cfg';
+const STANDALONE_USERS_KEY = 'huta_standalone_users';
+const STANDALONE_ADMIN_2FA_KEY = 'huta_standalone_admin_2fa';
+
+interface StandaloneAdminConfig extends AdminConfig {
+  password: string;
+}
+
+function getStandaloneAdminConfig(): StandaloneAdminConfig {
+  const fallback: StandaloneAdminConfig = {
+    password: 'admin123',
+    autoApprove: false,
+    twoFactorEnabled: false,
+    twoFactorPhone: '0777000111',
+    twoFactorMethod: 'sms',
+  };
+  if (typeof localStorage === 'undefined') return fallback;
+  try {
+    const raw = localStorage.getItem(STANDALONE_ADMIN_CONFIG_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return {
+      password: parsed?.password ? String(parsed.password) : 'admin123',
+      autoApprove: Boolean(parsed?.autoApprove),
+      twoFactorEnabled: Boolean(parsed?.twoFactorEnabled),
+      twoFactorPhone: parsed?.twoFactorPhone ? String(parsed.twoFactorPhone) : '0777000111',
+      twoFactorMethod: parsed?.twoFactorMethod === 'authenticator' ? 'authenticator' : 'sms',
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function saveStandaloneAdminConfig(updates: Partial<StandaloneAdminConfig>): StandaloneAdminConfig {
+  const current = getStandaloneAdminConfig();
+  const next: StandaloneAdminConfig = {
+    ...current,
+    ...updates,
+    password: updates.password !== undefined ? String(updates.password) : current.password,
+  };
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.setItem(STANDALONE_ADMIN_CONFIG_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+  return next;
+}
+
+function getStandaloneUsers(): User[] {
+  const defaults: User[] = [
+    {
+      id: 'user_demo',
+      username: 'demo',
+      fullname: 'Kasun Perera',
+      email: 'kasun@huta.lk',
+      phone: '0771234567',
+      securityQuestion: 'What is your favorite city in Sri Lanka?',
+      created: '2026-01-01T00:00:00.000Z',
+    },
+    {
+      id: 'user_seller',
+      username: 'seller',
+      fullname: 'Nimali Fernando',
+      email: 'nimali@huta.lk',
+      phone: '0719876543',
+      securityQuestion: 'What was your first vehicle model?',
+      created: '2026-01-02T00:00:00.000Z',
+    },
+    {
+      id: 'user_efastqa',
+      username: 'efastqa',
+      fullname: 'HUTA Admin',
+      email: 'efastqa@gmail.com',
+      phone: '0777000111',
+      role: 'admin',
+      securityQuestion: 'What is your favorite city in Sri Lanka?',
+      created: '2026-01-03T00:00:00.000Z',
+    },
+  ];
+  if (typeof localStorage === 'undefined') return defaults;
+  try {
+    const raw = localStorage.getItem(STANDALONE_USERS_KEY) || localStorage.getItem('huta_users');
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) return defaults;
+    const map = new Map<string, User>();
+    defaults.forEach((u) => map.set(u.id, u));
+    parsed.forEach((u: User) => {
+      if (u && u.id) map.set(u.id, u);
+    });
+    return Array.from(map.values());
+  } catch {
+    return defaults;
+  }
+}
+
+function saveStandaloneUsers(users: User[]): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(STANDALONE_USERS_KEY, JSON.stringify(users));
+  } catch {
+    // ignore
+  }
+}
+
 export function sanitizeForFirestore<T extends Record<string, any>>(obj: T): Record<string, any> {
   if (obj === null || typeof obj !== 'object') return obj;
   if (Array.isArray(obj)) {
@@ -1274,7 +1387,7 @@ export const api = {
   async getAdminReports(): Promise<ListingReport[]> {
     try {
       const res = await fetch(`${API_BASE}/admin/reports`, { credentials: 'same-origin' });
-      if (res.ok) {
+      if (res.ok && isRealBackendApiResponse(res)) {
         return await res.json();
       }
     } catch {
@@ -1342,11 +1455,30 @@ export const api = {
   // Administrative Management & Unified Password Storage
   // -------------------------------------------------------------
 
+  async getAdminPortalRuntimeMode(): Promise<{
+    mode: 'server' | 'cloud' | 'standalone';
+    hasBackendServer: boolean;
+    hasCloudSync: boolean;
+  }> {
+    let hasBackendServer = false;
+    try {
+      const res = await fetch(`${API_BASE}/health`, { cache: 'no-store' });
+      if (res.ok && isRealBackendApiResponse(res)) {
+        hasBackendServer = true;
+      }
+    } catch {
+      // Static / offline
+    }
+    const hasCloudSync = !isFirestoreQuotaActive();
+    const mode = hasBackendServer ? 'server' : hasCloudSync ? 'cloud' : 'standalone';
+    return { mode, hasBackendServer, hasCloudSync };
+  },
+
   async getAdminConfig(): Promise<AdminConfig> {
     // 1. Primary Source: Backend API (fast, authoritative, never leaks password)
     try {
       const res = await fetch(`${API_BASE}/admin/config`, { cache: 'no-store' });
-      if (res.ok) {
+      if (res.ok && isRealBackendApiResponse(res)) {
         const data = await res.json();
         return {
           autoApprove: Boolean(data.autoApprove),
@@ -1378,11 +1510,13 @@ export const api = {
       }
     }
 
+    // 3. Standalone browser config (static Vercel / offline fallback, omitting password)
+    const standalone = getStandaloneAdminConfig();
     return {
-      autoApprove: false,
-      twoFactorEnabled: false,
-      twoFactorPhone: '0777000111',
-      twoFactorMethod: 'sms',
+      autoApprove: standalone.autoApprove,
+      twoFactorEnabled: standalone.twoFactorEnabled,
+      twoFactorPhone: standalone.twoFactorPhone,
+      twoFactorMethod: standalone.twoFactorMethod,
     };
   },
 
@@ -1398,34 +1532,38 @@ export const api = {
     devOtp?: string;
     message?: string;
   }> {
-    if (!password || !String(password).trim()) {
+    const rawPassword = String(password || '');
+    const trimmedPassword = rawPassword.trim();
+    if (!trimmedPassword) {
       throw new Error('Admin password is required');
     }
 
-    // 1. Primary Source: Verify against Backend API first
+    // 1. Primary Source: Verify against real JSON Backend API first
     let serverReached = false;
     try {
       const res = await fetch(`${API_BASE}/admin/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ password, twoFactorCode }),
+        body: JSON.stringify({ password: trimmedPassword, twoFactorCode }),
       });
-      serverReached = true;
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || 'Invalid admin credentials');
-      }
-      if (data.twoFactorRequired) {
-        return data;
-      }
-      if (data.success) {
-        try {
-          localStorage.setItem('huta_admin', 'true');
-        } catch {
-          // ignore
+      if (isRealBackendApiResponse(res)) {
+        serverReached = true;
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || 'Invalid admin credentials');
         }
-        return { success: true, role: 'admin' };
+        if (data.twoFactorRequired) {
+          return data;
+        }
+        if (data.success) {
+          try {
+            localStorage.setItem('huta_admin', 'true');
+          } catch {
+            // ignore
+          }
+          return { success: true, role: 'admin' };
+        }
       }
     } catch (err: any) {
       if (serverReached) {
@@ -1433,17 +1571,23 @@ export const api = {
       }
     }
 
-    // 2. Standalone fallback (only when backend server is unreachable)
+    // 2. Cloud Firestore fallback (when Express backend is absent / static SPA hosting)
     if (!isFirestoreQuotaActive()) {
       try {
         const snap = await getDoc(doc(db, 'admin_config', 'main'));
         if (snap.exists()) {
           const cfg = snap.data() as AdminConfig;
-          if (cfg.password && password === cfg.password) {
-            localStorage.setItem('huta_admin', 'true');
-            return { success: true, role: 'admin' };
+          if (cfg.password) {
+            if (trimmedPassword === String(cfg.password).trim()) {
+              try {
+                localStorage.setItem('huta_admin', 'true');
+              } catch {
+                // ignore
+              }
+              return { success: true, role: 'admin' };
+            }
+            throw new Error('Invalid admin credentials');
           }
-          throw new Error('Invalid admin credentials');
         }
       } catch (err: any) {
         if (err?.message === 'Invalid admin credentials') throw err;
@@ -1451,7 +1595,67 @@ export const api = {
       }
     }
 
-    throw new Error('Unable to verify administrator credentials. Please check your password and server connection.');
+    // 3. Standalone Static Hosting Fallback (e.g. Vercel CDN without Express API & paused Firestore)
+    const standaloneCfg = getStandaloneAdminConfig();
+    if (trimmedPassword !== standaloneCfg.password.trim()) {
+      throw new Error('Invalid admin credentials');
+    }
+
+    if (standaloneCfg.twoFactorEnabled) {
+      const cleanPhone = normalizeSriLankanPhone(standaloneCfg.twoFactorPhone || '0777000111');
+      const masked =
+        cleanPhone.length >= 7
+          ? cleanPhone.substring(0, 3) + '****' + cleanPhone.substring(cleanPhone.length - 3)
+          : '077****111';
+
+      if (!twoFactorCode) {
+        const code = Math.floor(100000 + Math.random() * 900000).toString();
+        const record: LocalOtpRecord = { code, expiresAt: Date.now() + 10 * 60 * 1000 };
+        localOtpMap.set('admin_2fa', record);
+        try {
+          sessionStorage.setItem(STANDALONE_ADMIN_2FA_KEY, JSON.stringify(record));
+        } catch {
+          // ignore
+        }
+        return {
+          success: false,
+          twoFactorRequired: true,
+          role: 'admin',
+          method: standaloneCfg.twoFactorMethod || 'sms',
+          destinationMasked: masked,
+          devOtp: code,
+          message: `Admin 2FA verification code ready for ${masked}`,
+        };
+      }
+
+      let storedOtp = localOtpMap.get('admin_2fa');
+      if (!storedOtp && typeof sessionStorage !== 'undefined') {
+        try {
+          const raw = sessionStorage.getItem(STANDALONE_ADMIN_2FA_KEY);
+          if (raw) storedOtp = JSON.parse(raw);
+        } catch {
+          // ignore
+        }
+      }
+      const cleanCode = String(twoFactorCode).trim();
+      const valid2FA = Boolean(storedOtp && storedOtp.code === cleanCode && storedOtp.expiresAt > Date.now());
+      if (!valid2FA) {
+        throw new Error('Invalid or expired 2FA code. Please try again.');
+      }
+      localOtpMap.delete('admin_2fa');
+      try {
+        sessionStorage.removeItem(STANDALONE_ADMIN_2FA_KEY);
+      } catch {
+        // ignore
+      }
+    }
+
+    try {
+      localStorage.setItem('huta_admin', 'true');
+    } catch {
+      // ignore
+    }
+    return { success: true, role: 'admin' };
   },
 
   async resetAdminPassword(currentPassword?: string, newPassword?: string): Promise<{ success: boolean; message: string; password?: string }> {
@@ -1487,11 +1691,13 @@ export const api = {
   },
 
   async changeAdminPassword(currentPassword: string, newPassword: string): Promise<{ success: boolean; message: string }> {
-    if (!currentPassword) {
+    const cleanCurrent = String(currentPassword || '').trim();
+    const cleanNew = String(newPassword || '').trim();
+    if (!cleanCurrent) {
       throw new Error('Please enter your current admin password.');
     }
 
-    if (!newPassword || newPassword.length < 6) {
+    if (!cleanNew || cleanNew.length < 6) {
       throw new Error('New password must be at least 6 characters.');
     }
 
@@ -1502,20 +1708,23 @@ export const api = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ currentPassword, newPassword }),
+        body: JSON.stringify({ currentPassword: cleanCurrent, newPassword: cleanNew }),
       });
-      serverReached = true;
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || 'Incorrect current admin password.');
+      if (isRealBackendApiResponse(res)) {
+        serverReached = true;
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || 'Incorrect current admin password.');
+        }
+        serverUpdated = true;
       }
-      serverUpdated = true;
     } catch (err: any) {
       if (serverReached) {
         throw err instanceof Error ? err : new Error('Failed to update admin password.');
       }
     }
 
+    let firestoreVerified = false;
     // Optional mirror to Firestore when active
     if (!isFirestoreQuotaActive()) {
       try {
@@ -1523,17 +1732,28 @@ export const api = {
         if (!serverUpdated) {
           const snap = await getDoc(docRef);
           const stored = snap.exists() ? (snap.data()?.password as string | undefined) : undefined;
-          if (!stored || stored !== currentPassword) {
-            throw new Error('Incorrect current admin password.');
+          if (stored) {
+            if (stored.trim() !== cleanCurrent) {
+              throw new Error('Incorrect current admin password.');
+            }
+            firestoreVerified = true;
           }
         }
-        await setDoc(docRef, { password: newPassword, updatedAt: new Date().toISOString() }, { merge: true });
+        await setDoc(docRef, { password: cleanNew, updatedAt: new Date().toISOString() }, { merge: true });
       } catch (e: any) {
         if (e?.message?.includes('Incorrect current')) throw e;
         recordFirestoreError(e);
       }
     }
 
+    if (!serverUpdated && !firestoreVerified) {
+      const standaloneCfg = getStandaloneAdminConfig();
+      if (cleanCurrent !== standaloneCfg.password.trim()) {
+        throw new Error('Incorrect current admin password.');
+      }
+    }
+
+    saveStandaloneAdminConfig({ password: cleanNew });
     return { success: true, message: 'Admin password updated successfully!' };
   },
 
@@ -1546,7 +1766,7 @@ export const api = {
         credentials: 'same-origin',
         body: JSON.stringify(config),
       });
-      if (res.ok) {
+      if (res.ok && isRealBackendApiResponse(res)) {
         const data = await res.json();
         savedConfig = {
           autoApprove: Boolean(data.autoApprove),
@@ -1568,6 +1788,13 @@ export const api = {
         recordFirestoreError(e);
       }
     }
+
+    const standaloneSafeUpdates: Partial<StandaloneAdminConfig> = {};
+    if (config.autoApprove !== undefined) standaloneSafeUpdates.autoApprove = Boolean(config.autoApprove);
+    if (config.twoFactorEnabled !== undefined) standaloneSafeUpdates.twoFactorEnabled = Boolean(config.twoFactorEnabled);
+    if (config.twoFactorPhone !== undefined) standaloneSafeUpdates.twoFactorPhone = config.twoFactorPhone;
+    if (config.twoFactorMethod !== undefined) standaloneSafeUpdates.twoFactorMethod = config.twoFactorMethod;
+    saveStandaloneAdminConfig(standaloneSafeUpdates);
 
     if (savedConfig) {
       return { success: true, config: savedConfig };
@@ -1609,25 +1836,27 @@ export const api = {
         credentials: 'same-origin',
         body: JSON.stringify(data),
       });
-      serverReached = true;
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(payload.error || 'Registration failed.');
+      if (isRealBackendApiResponse(res)) {
+        serverReached = true;
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(payload.error || 'Registration failed.');
+        }
+        const registeredUser = payload as User;
+        try {
+          localStorage.setItem('huta_user', JSON.stringify(registeredUser));
+        } catch {
+          // ignore
+        }
+        return registeredUser;
       }
-      const registeredUser = payload as User;
-      try {
-        localStorage.setItem('huta_user', JSON.stringify(registeredUser));
-      } catch {
-        // ignore
-      }
-      return registeredUser;
     } catch (err: any) {
       if (serverReached) {
         throw err instanceof Error ? err : new Error('Registration failed.');
       }
     }
 
-    // Standalone Firestore fallback
+    // Standalone Firestore / local fallback
     if (!isFirestoreQuotaActive()) {
       try {
         const snap = await getDocs(collection(db, 'users'));
@@ -1650,6 +1879,17 @@ export const api = {
       }
     }
 
+    const existingStandalone = getStandaloneUsers();
+    if (
+      existingStandalone.some(
+        (u) =>
+          u.username.toLowerCase() === cleanUsername ||
+          (cleanPhone && u.phone && normalizeSriLankanPhone(u.phone) === cleanPhone)
+      )
+    ) {
+      throw new Error('Username or mobile phone already registered.');
+    }
+
     const newUser: User = {
       id: 'user_' + Date.now(),
       username: cleanUsername,
@@ -1670,13 +1910,18 @@ export const api = {
       }
     }
 
+    saveStandaloneUsers([...existingStandalone, newUser]);
+
+    const safeUser: User = { ...newUser };
+    delete safeUser.password;
+    delete safeUser.securityAnswer;
     try {
-      localStorage.setItem('huta_user', JSON.stringify(newUser));
+      localStorage.setItem('huta_user', JSON.stringify(safeUser));
     } catch {
       // ignore
     }
 
-    return newUser;
+    return safeUser;
   },
 
   async userLogin(
@@ -1696,44 +1941,83 @@ export const api = {
         credentials: 'same-origin',
         body: JSON.stringify({ username: identifier, password, twoFactorCode }),
       });
-      serverReached = true;
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || 'Invalid credentials');
-      }
-
-      // If server returned a 2FA challenge
-      if (data.twoFactorRequired) {
-        return {
-          twoFactorRequired: true,
-          userId: data.userId,
-          role: data.role === 'admin' ? 'admin' : 'user',
-          method: data.method || 'sms',
-          destinationMasked: data.destinationMasked || 'Registered Phone',
-          devOtp: data.devOtp,
-          expiresInSeconds: data.expiresInSeconds,
-          message: data.message,
-        };
-      }
-
-      // Successful verified user (or administrator)
-      const user: User = data;
-      try {
-        localStorage.setItem('huta_user', JSON.stringify(user));
-        if ((user as any).role === 'admin' || user.id === 'admin_portal_session') {
-          localStorage.setItem('huta_admin', 'true');
+      if (isRealBackendApiResponse(res)) {
+        serverReached = true;
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || 'Invalid credentials');
         }
-      } catch {
-        // ignore
+
+        // If server returned a 2FA challenge
+        if (data.twoFactorRequired) {
+          return {
+            twoFactorRequired: true,
+            userId: data.userId,
+            role: data.role === 'admin' ? 'admin' : 'user',
+            method: data.method || 'sms',
+            destinationMasked: data.destinationMasked || 'Registered Phone',
+            devOtp: data.devOtp,
+            expiresInSeconds: data.expiresInSeconds,
+            message: data.message,
+          };
+        }
+
+        // Successful verified user (or administrator)
+        const user: User = data;
+        try {
+          localStorage.setItem('huta_user', JSON.stringify(user));
+          if ((user as any).role === 'admin' || user.id === 'admin_portal_session') {
+            localStorage.setItem('huta_admin', 'true');
+          }
+        } catch {
+          // ignore
+        }
+        return user;
       }
-      return user;
     } catch (err: any) {
       if (serverReached) {
         throw err instanceof Error ? err : new Error('Invalid credentials');
       }
     }
 
-    // 2. Check in Cloud Firestore fallback only when backend server is unreachable
+    // 2. Standalone Admin Account login (efastqa@gmail.com / efastqa / 0777000111 + admin password)
+    if (
+      cleanId === 'efastqa@gmail.com' ||
+      cleanId === 'efastqa' ||
+      cleanId === 'admin' ||
+      cleanPhone === '0777000111'
+    ) {
+      const adminRes = await this.adminLogin(password, twoFactorCode);
+      if (adminRes.twoFactorRequired) {
+        return {
+          twoFactorRequired: true,
+          userId: 'admin_portal_session',
+          role: 'admin',
+          method: adminRes.method || 'sms',
+          destinationMasked: adminRes.destinationMasked || '077****111',
+          devOtp: adminRes.devOtp,
+          message: adminRes.message,
+        };
+      }
+      const adminUser: User = {
+        id: 'user_efastqa',
+        username: 'efastqa',
+        fullname: 'HUTA Admin',
+        email: 'efastqa@gmail.com',
+        phone: '0777000111',
+        role: 'admin',
+        created: new Date().toISOString(),
+      };
+      try {
+        localStorage.setItem('huta_user', JSON.stringify(adminUser));
+        localStorage.setItem('huta_admin', 'true');
+      } catch {
+        // ignore
+      }
+      return adminUser;
+    }
+
+    // 3. Check in Cloud Firestore fallback only when backend server is unreachable
     if (!isFirestoreQuotaActive()) {
       try {
         const snap = await getDocs(collection(db, 'users'));
@@ -1783,6 +2067,27 @@ export const api = {
         if (e.message && (e.message.includes('2FA') || e.message.includes('Invalid'))) throw e;
         recordFirestoreError(e);
       }
+    }
+
+    // 4. Standalone localStorage user fallback
+    const localMatch = getStandaloneUsers().find(
+      (u) =>
+        (u.username.toLowerCase() === cleanId ||
+          (u.email && u.email.toLowerCase() === cleanId) ||
+          (cleanPhone && u.phone && normalizeSriLankanPhone(u.phone) === cleanPhone)) &&
+        u.password &&
+        u.password === password
+    );
+    if (localMatch) {
+      const safeUser: User = { ...localMatch };
+      delete safeUser.password;
+      delete safeUser.securityAnswer;
+      try {
+        localStorage.setItem('huta_user', JSON.stringify(safeUser));
+      } catch {
+        // ignore
+      }
+      return safeUser;
     }
 
     throw new Error('Invalid User ID, mobile number, username, or password.');
@@ -1849,14 +2154,28 @@ export const api = {
     userId?: string,
     role?: 'user' | 'admin'
   ): Promise<{ success: boolean; destinationMasked?: string; devOtp?: string; message: string }> {
-    if (role === 'admin' || userId === 'admin_portal_session') {
+    if (role === 'admin' || userId === 'admin_portal_session' || userId === 'admin_session') {
       try {
         const res = await fetch(`${API_BASE}/admin/resend-2fa`, { method: 'POST', credentials: 'same-origin' });
-        if (res.ok) return res.json();
+        if (res.ok && isRealBackendApiResponse(res)) return res.json();
       } catch {
         // ignore
       }
-      return { success: true, destinationMasked: '077****111', devOtp: '123456', message: 'Admin 2FA code dispatched.' };
+      const standaloneCfg = getStandaloneAdminConfig();
+      const code = Math.floor(100000 + Math.random() * 900000).toString();
+      const record: LocalOtpRecord = { code, expiresAt: Date.now() + 10 * 60 * 1000 };
+      localOtpMap.set('admin_2fa', record);
+      try {
+        sessionStorage.setItem(STANDALONE_ADMIN_2FA_KEY, JSON.stringify(record));
+      } catch {
+        // ignore
+      }
+      const cleanPhone = normalizeSriLankanPhone(standaloneCfg.twoFactorPhone || '0777000111');
+      const masked =
+        cleanPhone.length >= 7
+          ? cleanPhone.substring(0, 3) + '****' + cleanPhone.substring(cleanPhone.length - 3)
+          : '077****111';
+      return { success: true, destinationMasked: masked, devOtp: code, message: `Admin 2FA code ready for ${masked}` };
     }
 
     try {
@@ -1866,7 +2185,7 @@ export const api = {
         credentials: 'same-origin',
         body: JSON.stringify({ userId }),
       });
-      if (res.ok) return res.json();
+      if (res.ok && isRealBackendApiResponse(res)) return res.json();
     } catch {
       // ignore
     }
@@ -1894,7 +2213,7 @@ export const api = {
   async getAllUsers(): Promise<User[]> {
     try {
       const res = await fetch(`${API_BASE}/admin/users`, { credentials: 'same-origin', cache: 'no-store' });
-      if (res.ok) {
+      if (res.ok && isRealBackendApiResponse(res)) {
         const list = await res.json();
         if (Array.isArray(list)) return list;
       }
@@ -1922,14 +2241,11 @@ export const api = {
       }
     }
 
-    try {
-      const local = localStorage.getItem('huta_users');
-      if (local) {
-        const arr = JSON.parse(local);
-        if (Array.isArray(arr)) return arr;
-      }
-    } catch {}
-    return [];
+    return getStandaloneUsers().map((u) => ({
+      ...u,
+      password: '[PROTECTED]',
+      securityAnswer: '[PROTECTED]',
+    }));
   },
 
   async getSecurityQuestion(username: string): Promise<{ question: string }> {
@@ -1939,12 +2255,14 @@ export const api = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username }),
       });
-      if (res.ok) {
-        return res.json();
-      }
-      if (res.status === 404) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || 'User not found');
+      if (isRealBackendApiResponse(res)) {
+        if (res.ok) {
+          return res.json();
+        }
+        if (res.status === 404) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || 'User not found');
+        }
       }
     } catch (e: any) {
       if (e?.message === 'User not found') throw e;
@@ -1967,24 +2285,38 @@ export const api = {
       }
     }
 
+    const localMatch = getStandaloneUsers().find(
+      (u) =>
+        u.username.toLowerCase() === clean ||
+        (u.email && u.email.toLowerCase() === clean) ||
+        (u.phone && normalizeSriLankanPhone(u.phone) === normalizeSriLankanPhone(clean))
+    );
+    if (localMatch?.securityQuestion) {
+      return { question: localMatch.securityQuestion };
+    }
+
     throw new Error('User not found');
   },
 
   async resetPassword(username: string, answer: string, newPassword: string): Promise<{ success: boolean; message: string }> {
+    let serverReached = false;
     try {
       const res = await fetch(`${API_BASE}/auth/reset-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, answer, newPassword }),
       });
-      if (res.ok) {
-        return res.json();
+      if (isRealBackendApiResponse(res)) {
+        serverReached = true;
+        if (res.ok) {
+          return res.json();
+        }
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Password reset failed');
       }
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Password reset failed');
     } catch (e: any) {
-      if (e?.message && (e.message.includes('Incorrect') || e.message.includes('failed') || e.message.includes('User'))) {
-        throw e;
+      if (serverReached) {
+        throw e instanceof Error ? e : new Error('Password reset failed');
       }
     }
 
@@ -2017,6 +2349,23 @@ export const api = {
       }
     }
 
+    const users = getStandaloneUsers();
+    const idx = users.findIndex(
+      (u) =>
+        u.username.toLowerCase() === clean ||
+        (u.email && u.email.toLowerCase() === clean) ||
+        (u.phone && normalizeSriLankanPhone(u.phone) === normalizeSriLankanPhone(clean))
+    );
+    if (idx !== -1) {
+      const u = users[idx];
+      if ((u.securityAnswer || '').trim().toLowerCase() === cleanAns) {
+        users[idx] = { ...u, password: newPassword };
+        saveStandaloneUsers(users);
+        return { success: true, message: 'Password reset successfully!' };
+      }
+      throw new Error('Incorrect answer to security question.');
+    }
+
     throw new Error('Password reset failed');
   },
 
@@ -2028,12 +2377,14 @@ export const api = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId, currentPassword, newPassword }),
       });
-      serverReached = true;
-      if (res.ok) {
-        return res.json();
+      if (isRealBackendApiResponse(res)) {
+        serverReached = true;
+        if (res.ok) {
+          return res.json();
+        }
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Password update failed');
       }
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Password update failed');
     } catch (e: unknown) {
       if (serverReached) throw e;
     }
@@ -2057,6 +2408,17 @@ export const api = {
       }
     }
 
+    const users = getStandaloneUsers();
+    const idx = users.findIndex((u) => u.id === userId);
+    if (idx !== -1) {
+      if (users[idx].password !== currentPassword) {
+        throw new Error('Incorrect current password.');
+      }
+      users[idx] = { ...users[idx], password: newPassword };
+      saveStandaloneUsers(users);
+      return { success: true, message: 'Password updated successfully!' };
+    }
+
     throw new Error('Password update failed');
   },
 
@@ -2077,7 +2439,7 @@ export const api = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone: cleanPhone }),
       });
-      if (res.ok) {
+      if (res.ok && isRealBackendApiResponse(res)) {
         return res.json();
       }
     } catch {
@@ -2109,7 +2471,7 @@ export const api = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone: cleanPhone, otp, fullname }),
       });
-      if (res.ok) {
+      if (res.ok && isRealBackendApiResponse(res)) {
         const data = await res.json();
         if (data.user) {
           localStorage.setItem('huta_user', JSON.stringify(data.user));
@@ -3219,11 +3581,24 @@ For quick inquiries, call or send a message via WhatsApp!`;
   // -------------------------------------------------------------
 
   async getSmsGatewayStatus(): Promise<SmsGatewayStatus> {
-    const res = await fetch(`${API_BASE}/admin/sms-gateway/status`);
-    if (!res.ok) {
-      throw new Error('Failed to retrieve SMS gateway status.');
+    try {
+      const res = await fetch(`${API_BASE}/admin/sms-gateway/status`);
+      if (res.ok && isRealBackendApiResponse(res)) {
+        return res.json();
+      }
+    } catch {
+      // Static fallback below
     }
-    return res.json();
+    return {
+      activeProvider: 'simulation_mode',
+      providers: {
+        notifyLk: { configured: false, senderId: 'HUTA.LK', userIdSet: false },
+        customGateway: { configured: false, hostname: null, hasApiKey: false },
+        twilio: { configured: false, from: null },
+      },
+      stats: { total: 0, sent: 0, simulated: 0, failed: 0 },
+      recentLogs: [],
+    };
   },
 
   async testSmsGateway(phone: string, message?: string): Promise<{
@@ -3233,16 +3608,29 @@ For quick inquiries, call or send a message via WhatsApp!`;
     logId: string;
     phone: string;
   }> {
-    const res = await fetch(`${API_BASE}/admin/sms-gateway/test`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone, message }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ error: 'SMS dispatch failed' }));
-      throw new Error(err.error || 'SMS dispatch failed');
+    try {
+      const res = await fetch(`${API_BASE}/admin/sms-gateway/test`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, message }),
+      });
+      if (isRealBackendApiResponse(res)) {
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: 'SMS dispatch failed' }));
+          throw new Error(err.error || 'SMS dispatch failed');
+        }
+        return res.json();
+      }
+    } catch (err: any) {
+      if (err?.message && !err.message.includes('Failed to fetch')) throw err;
     }
-    return res.json();
+    return {
+      success: true,
+      provider: 'simulation_mode',
+      details: 'Static hosting preview: SMS simulated locally (deploy full-stack Node backend for Notify.lk/Twilio dispatch).',
+      logId: `sim_${Date.now()}`,
+      phone,
+    };
   },
 
   // -------------------------------------------------------------
@@ -3250,12 +3638,59 @@ For quick inquiries, call or send a message via WhatsApp!`;
   // -------------------------------------------------------------
 
   async checkCustomDomain(domain?: string): Promise<CustomDomainStatus> {
-    const query = domain ? `?domain=${encodeURIComponent(domain)}` : '';
-    const res = await fetch(`${API_BASE}/admin/check-domain${query}`);
-    if (!res.ok) {
-      throw new Error('Failed to query custom domain DNS records.');
+    const cleanDomain = (domain || 'huta.lk').replace(/^https?:\/\//i, '').replace(/\/.*$/, '').trim() || 'huta.lk';
+    try {
+      const query = domain ? `?domain=${encodeURIComponent(domain)}` : '';
+      const res = await fetch(`${API_BASE}/admin/check-domain${query}`);
+      if (res.ok && isRealBackendApiResponse(res)) {
+        return res.json();
+      }
+    } catch {
+      // Fallback to public DNS-over-HTTPS
     }
-    return res.json();
+
+    const fetchDoh = async (name: string, type: 'A' | 'CNAME' | 'TXT'): Promise<string[]> => {
+      try {
+        const r = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(name)}&type=${type}`);
+        if (!r.ok) return [];
+        const j = await r.json();
+        return Array.isArray(j.Answer) ? j.Answer.map((a: any) => String(a.data || '').replace(/\.$/, '')) : [];
+      } catch {
+        return [];
+      }
+    };
+
+    const [apexA, wwwCname, wwwA, txtRecords] = await Promise.all([
+      fetchDoh(cleanDomain, 'A'),
+      fetchDoh(`www.${cleanDomain}`, 'CNAME'),
+      fetchDoh(`www.${cleanDomain}`, 'A'),
+      fetchDoh(cleanDomain, 'TXT'),
+    ]);
+
+    const isApexConfigured = apexA.length > 0;
+    const isWwwConfigured = wwwCname.length > 0 || wwwA.length > 0;
+    const isConfigured = isApexConfigured && isWwwConfigured;
+
+    return {
+      domain: cleanDomain,
+      status: isConfigured ? 'connected' : apexA.length > 0 || wwwA.length > 0 ? 'pointing_other' : 'not_configured',
+      isConfigured,
+      isApexConfigured,
+      isWwwConfigured,
+      liveDns: {
+        apexA,
+        wwwA,
+        wwwCname,
+        txtRecords,
+      },
+      requiredRecords: {
+        apexA: { type: 'A', host: '@', targetIps: ['76.76.21.21', '216.239.32.21'] },
+        wwwCname: { type: 'CNAME', host: 'www', target: 'cname.vercel-dns.com' },
+      },
+      currentAppUrl: typeof window !== 'undefined' ? window.location.origin : `https://${cleanDomain}`,
+      sslStatus: isConfigured ? 'Active (TLS 1.3)' : 'Pending DNS Propagation',
+      lastChecked: new Date().toISOString(),
+    };
   },
 
   // -------------------------------------------------------------

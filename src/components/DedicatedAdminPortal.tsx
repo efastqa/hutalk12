@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Shield,
   ShieldCheck,
@@ -17,10 +17,12 @@ import {
   AlertCircle,
   CheckCircle2,
   Sparkles,
+  UserCheck,
+  Server,
 } from 'lucide-react';
 import { api } from '../services/api';
 import { AdminDashboard } from './AdminDashboard';
-import { Listing, EventItem, HeroAd, HeroAdSettings, PromoSlide, PromoSlidesSettings, VideoReelItem, EStore } from '../types';
+import { Listing, EventItem, HeroAd, HeroAdSettings, PromoSlide, PromoSlidesSettings, VideoReelItem, EStore, User } from '../types';
 
 interface DedicatedAdminPortalProps {
   isAdminLoggedIn: boolean;
@@ -111,11 +113,29 @@ export const DedicatedAdminPortal: React.FC<DedicatedAdminPortalProps> = ({
   onRefreshListings,
   onClearAllListings,
 }) => {
-  // Authentication State for unauthenticated login screen
+  // Authentication Mode & State
+  const [loginMode, setLoginMode] = useState<'master' | 'account'>('master');
+  const [accountIdentifier, setAccountIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  // Runtime environment state (Backend Server vs Cloud Firestore vs Standalone Static Mode)
+  const [runtimeMode, setRuntimeMode] = useState<'server' | 'cloud' | 'standalone'>('server');
+
+  useEffect(() => {
+    let active = true;
+    api
+      .getAdminPortalRuntimeMode()
+      .then((res) => {
+        if (active) setRuntimeMode(res.mode);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // 2FA Challenge State
   const [is2FARequired, setIs2FARequired] = useState(false);
@@ -129,33 +149,77 @@ export const DedicatedAdminPortal: React.FC<DedicatedAdminPortalProps> = ({
   const hostDisplay = typeof window !== 'undefined' ? window.location.hostname : 'admin.huta.lk';
   const isDedicatedSubdomain = hostDisplay.startsWith('admin.');
 
+  const runtimeLabel =
+    runtimeMode === 'server'
+      ? 'Full-Stack API Server'
+      : runtimeMode === 'cloud'
+      ? 'Cloud Sync Active'
+      : 'Standalone Browser Mode';
+
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
-    if (!password.trim()) {
-      setErrorMessage('Please enter the administrator master password.');
+    const cleanPass = password.trim();
+    if (!cleanPass) {
+      setErrorMessage('Please enter the administrator password.');
+      return;
+    }
+
+    if (loginMode === 'account' && !accountIdentifier.trim()) {
+      setErrorMessage('Please enter your admin email, username, or mobile number.');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const res = await api.adminLogin(password);
-      if (res.twoFactorRequired) {
-        setIs2FARequired(true);
-        setDestinationMasked(res.destinationMasked || '077****111');
-        setDevOtp(res.devOtp || '');
-        if (res.devOtp) {
-          setTwoFactorCode(res.devOtp);
+      if (loginMode === 'account') {
+        const res = await api.userLogin(accountIdentifier.trim(), cleanPass);
+        if ('twoFactorRequired' in res && res.twoFactorRequired) {
+          if (res.role !== 'admin') {
+            throw new Error('This account does not have administrator privileges.');
+          }
+          setIs2FARequired(true);
+          setDestinationMasked(res.destinationMasked || '077****111');
+          setDevOtp(res.devOtp || '');
+          if (res.devOtp) {
+            setTwoFactorCode(res.devOtp);
+          }
+          onToast(res.message || 'Two-Factor Authentication challenge required.', 'info');
+          return;
         }
-        onToast(res.message || 'Two-Factor Authentication challenge required.', 'info');
-        return;
+        const signedUser = res as User;
+        const isAdminAccount =
+          signedUser.role === 'admin' ||
+          signedUser.id === 'admin_portal_session' ||
+          signedUser.id === 'user_efastqa';
+        if (!isAdminAccount) {
+          throw new Error('This account does not have administrator privileges.');
+        }
+        try {
+          localStorage.setItem('huta_admin', 'true');
+        } catch {
+          // ignore
+        }
+      } else {
+        const res = await api.adminLogin(cleanPass);
+        if (res.twoFactorRequired) {
+          setIs2FARequired(true);
+          setDestinationMasked(res.destinationMasked || '077****111');
+          setDevOtp(res.devOtp || '');
+          if (res.devOtp) {
+            setTwoFactorCode(res.devOtp);
+          }
+          onToast(res.message || 'Two-Factor Authentication challenge required.', 'info');
+          return;
+        }
       }
+
       onAdminLoginSuccess();
       setPassword('');
       setIs2FARequired(false);
       onToast('Admin login successful! Welcome to Backoffice Console.', 'success');
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Invalid administrator password';
+      const msg = err instanceof Error ? err.message : 'Invalid administrator credentials';
       setErrorMessage(msg);
       onToast(msg, 'error');
     } finally {
@@ -173,9 +237,22 @@ export const DedicatedAdminPortal: React.FC<DedicatedAdminPortalProps> = ({
 
     setIsVerifying2FA(true);
     try {
-      const res = await api.adminLogin(password, twoFactorCode.trim());
-      if (res.twoFactorRequired) {
-        throw new Error('Verification failed. Invalid code.');
+      const cleanPass = password.trim();
+      if (loginMode === 'account') {
+        const res = await api.userLogin(accountIdentifier.trim(), cleanPass, twoFactorCode.trim());
+        if ('twoFactorRequired' in res && res.twoFactorRequired) {
+          throw new Error('Verification failed. Invalid code.');
+        }
+        try {
+          localStorage.setItem('huta_admin', 'true');
+        } catch {
+          // ignore
+        }
+      } else {
+        const res = await api.adminLogin(cleanPass, twoFactorCode.trim());
+        if (res.twoFactorRequired) {
+          throw new Error('Verification failed. Invalid code.');
+        }
       }
       onAdminLoginSuccess();
       setPassword('');
@@ -241,7 +318,7 @@ export const DedicatedAdminPortal: React.FC<DedicatedAdminPortalProps> = ({
             <div className="flex items-center gap-3">
               <div className="hidden sm:flex items-center gap-1.5 text-xs text-emerald-400 font-semibold bg-emerald-950/40 border border-emerald-800/50 px-2.5 py-1 rounded-full">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>TLS 256-Bit Encrypted</span>
+                <span>{runtimeLabel}</span>
               </div>
 
               <button
@@ -264,7 +341,7 @@ export const DedicatedAdminPortal: React.FC<DedicatedAdminPortalProps> = ({
               <ShieldCheck className="w-7 h-7 text-white" />
             </div>
 
-            <div className="text-center pt-5 pb-6">
+            <div className="text-center pt-5 pb-5">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-orange-500/10 text-orange-400 text-xs font-bold uppercase tracking-wider mb-2">
                 <span>Model A • Dedicated Route Isolation</span>
               </div>
@@ -272,9 +349,45 @@ export const DedicatedAdminPortal: React.FC<DedicatedAdminPortalProps> = ({
                 Staff & Backoffice Sign In
               </h1>
               <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                Restricted operations portal for HUTA.LK administrators. Enter your credentials to manage classifieds, e-stores, reels, and analytics.
+                Restricted operations portal for HUTA.LK administrators. Sign in with your master password or admin email account.
               </p>
             </div>
+
+            {/* Sign-in Mode Switcher */}
+            {!is2FARequired && (
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#080B11] border border-slate-800 mb-5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginMode('master');
+                    setErrorMessage('');
+                  }}
+                  className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    loginMode === 'master'
+                      ? 'bg-[#FF5A36] text-white shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>Master Password</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginMode('account');
+                    setErrorMessage('');
+                  }}
+                  className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    loginMode === 'account'
+                      ? 'bg-[#FF5A36] text-white shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <UserCheck className="w-3.5 h-3.5" />
+                  <span>Admin Account</span>
+                </button>
+              </div>
+            )}
 
             {/* Error Message */}
             {errorMessage && (
@@ -285,19 +398,42 @@ export const DedicatedAdminPortal: React.FC<DedicatedAdminPortalProps> = ({
             )}
 
             {!is2FARequired ? (
-              /* Password Form */
+              /* Password / Account Form */
               <form onSubmit={handlePasswordSubmit} className="space-y-4">
+                {loginMode === 'account' && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
+                      Admin Email, Username, or Mobile
+                    </label>
+                    <input
+                      type="text"
+                      value={accountIdentifier}
+                      onChange={(e) => {
+                        setAccountIdentifier(e.target.value);
+                        if (errorMessage) setErrorMessage('');
+                      }}
+                      placeholder="e.g. efastqa@gmail.com or 0777000111"
+                      autoFocus
+                      required
+                      className="w-full px-4 py-3 rounded-xl bg-[#080B11] border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5A36] transition-colors"
+                    />
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
-                    Master Administrator Password
+                    {loginMode === 'master' ? 'Master Administrator Password' : 'Account Password'}
                   </label>
                   <div className="relative">
                     <input
                       type={showPassword ? 'text' : 'password'}
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        if (errorMessage) setErrorMessage('');
+                      }}
                       placeholder="Enter administrator password..."
-                      autoFocus
+                      autoFocus={loginMode === 'master'}
                       required
                       className="w-full pl-10 pr-11 py-3 rounded-xl bg-[#080B11] border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5A36] transition-colors"
                     />
@@ -305,6 +441,7 @@ export const DedicatedAdminPortal: React.FC<DedicatedAdminPortalProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
                       className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors cursor-pointer"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -366,7 +503,7 @@ export const DedicatedAdminPortal: React.FC<DedicatedAdminPortalProps> = ({
                     className="w-full py-1.5 px-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-mono transition-colors flex items-center justify-center gap-1.5"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Quick Fill Demo Code: {devOtp}</span>
+                    <span>Quick Fill Verification Code: {devOtp}</span>
                   </button>
                 )}
 
@@ -413,8 +550,12 @@ export const DedicatedAdminPortal: React.FC<DedicatedAdminPortalProps> = ({
               </form>
             )}
 
-            {/* Back to Marketplace Link */}
-            <div className="mt-6 pt-5 border-t border-slate-800 text-center">
+            {/* Environment Status & Back to Marketplace Link */}
+            <div className="mt-6 pt-5 border-t border-slate-800 flex flex-col items-center gap-3 text-center">
+              <div className="inline-flex items-center gap-1.5 text-[11px] text-slate-400">
+                <Server className="w-3.5 h-3.5 text-slate-500" />
+                <span>Mode: <strong className="text-slate-300">{runtimeLabel}</strong></span>
+              </div>
               <button
                 type="button"
                 onClick={onBackToMarketplace}
@@ -471,7 +612,7 @@ export const DedicatedAdminPortal: React.FC<DedicatedAdminPortalProps> = ({
             <div className="hidden lg:flex items-center gap-2 text-xs text-slate-400 border-l border-slate-800 pl-3">
               <span className="flex items-center gap-1.5 text-emerald-400 font-semibold bg-emerald-950/40 border border-emerald-800/50 px-2 py-0.5 rounded-full text-[11px]">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span>Live Cloud Firestore Sync</span>
+                <span>{runtimeLabel}</span>
               </span>
               <span className="text-slate-500">•</span>
               <span className="font-mono text-[11px] text-slate-400">

@@ -152,7 +152,7 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
     e.preventDefault();
     setIsAdminSubmitting(true);
     try {
-      const res = await api.adminLogin(adminPassword);
+      const res = await api.adminLogin(adminPassword.trim());
       if (res.twoFactorRequired) {
         setIsAdmin2FARequired(true);
         setAdmin2FADestination(res.destinationMasked || '077****111');
@@ -185,7 +185,7 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
     }
     setIsAdmin2FAVerifying(true);
     try {
-      const res = await api.adminLogin(adminPassword, admin2FACode.trim());
+      const res = await api.adminLogin(adminPassword.trim(), admin2FACode.trim());
       if (res.twoFactorRequired) {
         throw new Error('Verification failed. Invalid code.');
       }

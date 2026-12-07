@@ -2142,7 +2142,8 @@ export default function App() {
             isAdminLoggedIn={isAdminLoggedIn}
             onAdminLoginSuccess={() => {
               setIsAdminLoggedIn(true);
-              showToast('Admin logged in successfully.', 'success');
+              const syncedUser = api.getCurrentUser();
+              if (syncedUser) setCurrentUser(syncedUser);
             }}
             onLogoutAdmin={handleLogoutAdmin}
             onBackToMarketplace={() => setCurrentTab('marketplace')}

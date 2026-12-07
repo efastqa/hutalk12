@@ -97,6 +97,7 @@ export interface User {
   fullname: string;
   email: string;
   phone?: string;
+  role?: 'user' | 'admin';
   password?: string;
   securityQuestion?: string;
   securityAnswer?: string;
