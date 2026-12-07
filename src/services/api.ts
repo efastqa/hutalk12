@@ -1198,13 +1198,6 @@ export const api = {
       createdAt: now,
     };
 
-    // Save to Firestore
-    try {
-      await setDoc(doc(db, 'reviews', id), sanitizeForFirestore(cleanReview));
-    } catch (e) {
-      console.warn('Firestore save review error:', e);
-    }
-
     // Call server API for cache update & rating recalculation
     try {
       const res = await fetch(`${API_BASE}/listings/${listingId}/reviews`, {
@@ -1217,6 +1210,14 @@ export const api = {
       }
     } catch {
       // Standalone
+    }
+
+    if (!isFirestoreQuotaActive()) {
+      try {
+        await setDoc(doc(db, 'reviews', id), sanitizeForFirestore(cleanReview));
+      } catch (e) {
+        recordFirestoreError(e);
+      }
     }
 
     return { review: cleanReview, listing: { id: listingId } };
@@ -1245,14 +1246,7 @@ export const api = {
       status: 'pending',
     };
 
-    // Write to Firestore
-    try {
-      await setDoc(doc(db, 'reports', id), sanitizeForFirestore(cleanReport));
-    } catch (e) {
-      console.warn('Firestore save report error:', e);
-    }
-
-    // Call server API
+    // Call server API first
     try {
       const res = await fetch(`${API_BASE}/listings/${listingId}/reports`, {
         method: 'POST',
@@ -1266,10 +1260,27 @@ export const api = {
       // Standalone
     }
 
+    if (!isFirestoreQuotaActive()) {
+      try {
+        await setDoc(doc(db, 'reports', id), sanitizeForFirestore(cleanReport));
+      } catch (e) {
+        recordFirestoreError(e);
+      }
+    }
+
     return { success: true, report: cleanReport };
   },
 
   async getAdminReports(): Promise<ListingReport[]> {
+    try {
+      const res = await fetch(`${API_BASE}/admin/reports`, { credentials: 'same-origin' });
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch {
+      // Standalone
+    }
+
     if (!isFirestoreQuotaActive()) {
       try {
         const snap = await getDocs(collection(db, 'reports'));
@@ -1278,19 +1289,8 @@ export const api = {
         list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
         if (list.length > 0) return list;
       } catch (e) {
-        if (!recordFirestoreError(e)) {
-          console.warn('Firestore get reports error:', e);
-        }
+        recordFirestoreError(e);
       }
-    }
-
-    try {
-      const res = await fetch(`${API_BASE}/admin/reports`);
-      if (res.ok) {
-        return await res.json();
-      }
-    } catch {
-      // Standalone
     }
 
     return [];
@@ -1298,36 +1298,41 @@ export const api = {
 
   async updateReportStatus(reportId: string, status: ListingReport['status']): Promise<void> {
     try {
-      await updateDoc(doc(db, 'reports', reportId), { status });
-    } catch (e) {
-      console.warn('Firestore update report error:', e);
-    }
-
-    try {
       await fetch(`${API_BASE}/admin/reports/${reportId}/status`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify({ status }),
       });
     } catch {
       // Standalone
     }
+
+    if (!isFirestoreQuotaActive()) {
+      try {
+        await updateDoc(doc(db, 'reports', reportId), { status });
+      } catch (e) {
+        recordFirestoreError(e);
+      }
+    }
   },
 
   async clearAllListings(): Promise<{ success: boolean; message: string; count: number }> {
     try {
-      const snap = await getDocs(collection(db, 'listings'));
-      for (const d of snap.docs) {
-        await deleteDoc(d.ref);
-      }
-    } catch (e) {
-      console.warn('Firestore clear error:', e);
-    }
-
-    try {
-      await fetch(`${API_BASE}/admin/clear-all-listings`, { method: 'POST' });
+      await fetch(`${API_BASE}/admin/clear-all-listings`, { method: 'POST', credentials: 'same-origin' });
     } catch {
       // Standalone
+    }
+
+    if (!isFirestoreQuotaActive()) {
+      try {
+        const snap = await getDocs(collection(db, 'listings'));
+        for (const d of snap.docs) {
+          await deleteDoc(d.ref);
+        }
+      } catch (e) {
+        recordFirestoreError(e);
+      }
     }
 
     return { success: true, message: 'All listings removed for fresh launch', count: 0 };
@@ -1338,6 +1343,23 @@ export const api = {
   // -------------------------------------------------------------
 
   async getAdminConfig(): Promise<AdminConfig> {
+    // 1. Primary Source: Backend API (fast, authoritative, never leaks password)
+    try {
+      const res = await fetch(`${API_BASE}/admin/config`, { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        return {
+          autoApprove: Boolean(data.autoApprove),
+          twoFactorEnabled: Boolean(data.twoFactorEnabled),
+          twoFactorPhone: data.twoFactorPhone || '0777000111',
+          twoFactorMethod: data.twoFactorMethod || 'sms',
+        };
+      }
+    } catch {
+      // Backend unreachable -> try Firestore fallback
+    }
+
+    // 2. Firestore fallback when backend API is unavailable
     if (!isFirestoreQuotaActive()) {
       try {
         const docRef = doc(db, 'admin_config', 'main');
@@ -1346,49 +1368,18 @@ export const api = {
           const data = snap.data();
           return {
             autoApprove: data.autoApprove !== undefined ? Boolean(data.autoApprove) : false,
-            password: data.password || '520765',
             twoFactorEnabled: data.twoFactorEnabled !== undefined ? Boolean(data.twoFactorEnabled) : false,
             twoFactorPhone: data.twoFactorPhone || '0777000111',
             twoFactorMethod: data.twoFactorMethod || 'sms',
           };
-        } else {
-          // Initialize default in Firestore
-          const defaultCfg: AdminConfig = {
-            autoApprove: false,
-            password: '520765',
-            twoFactorEnabled: false,
-            twoFactorPhone: '0777000111',
-            twoFactorMethod: 'sms',
-            updatedAt: new Date().toISOString(),
-          };
-          await setDoc(docRef, defaultCfg);
-          return defaultCfg;
         }
       } catch (err) {
         recordFirestoreError(err);
       }
     }
 
-    // Fallback to server API
-    try {
-      const res = await fetch(`${API_BASE}/admin/config`);
-      if (res.ok) {
-        const data = await res.json();
-        return {
-          autoApprove: Boolean(data.autoApprove),
-          password: data.password || '520765',
-          twoFactorEnabled: Boolean(data.twoFactorEnabled),
-          twoFactorPhone: data.twoFactorPhone || '0777000111',
-          twoFactorMethod: data.twoFactorMethod || 'sms',
-        };
-      }
-    } catch {
-      // ignore
-    }
-
     return {
       autoApprove: false,
-      password: '520765',
       twoFactorEnabled: false,
       twoFactorPhone: '0777000111',
       twoFactorMethod: 'sms',
@@ -1407,75 +1398,67 @@ export const api = {
     devOtp?: string;
     message?: string;
   }> {
-    const config = await this.getAdminConfig();
-    const expectedPassword = config.password || '520765';
-
-    if (password !== expectedPassword) {
-      throw new Error('Invalid admin credentials');
+    if (!password || !String(password).trim()) {
+      throw new Error('Admin password is required');
     }
 
-    if (config.twoFactorEnabled) {
-      // If 2FA code is needed or being verified, use server or offline fallback
-      try {
-        const res = await fetch(`${API_BASE}/admin/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password, twoFactorCode }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || 'Admin verification failed');
-        }
-        if (data.twoFactorRequired) {
-          return data;
-        }
-        if (data.success) {
+    // 1. Primary Source: Verify against Backend API first (never pre-check stale client defaults)
+    let serverReached = false;
+    try {
+      const res = await fetch(`${API_BASE}/admin/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ password, twoFactorCode }),
+      });
+      serverReached = true;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Invalid admin credentials');
+      }
+      if (data.twoFactorRequired) {
+        return data;
+      }
+      if (data.success) {
+        try {
           localStorage.setItem('huta_admin', 'true');
-          return { success: true, role: 'admin' };
+        } catch {
+          // ignore
+        }
+        return { success: true, role: 'admin' };
+      }
+    } catch (err: any) {
+      if (serverReached) {
+        throw err instanceof Error ? err : new Error('Invalid admin credentials');
+      }
+    }
+
+    // 2. Standalone fallback (only when backend server is unreachable)
+    if (!isFirestoreQuotaActive()) {
+      try {
+        const snap = await getDoc(doc(db, 'admin_config', 'main'));
+        if (snap.exists()) {
+          const cfg = snap.data() as AdminConfig;
+          if (cfg.password && password === cfg.password) {
+            localStorage.setItem('huta_admin', 'true');
+            return { success: true, role: 'admin' };
+          }
+          throw new Error('Invalid admin credentials');
         }
       } catch (err: any) {
-        if (err.message && (err.message.includes('Invalid') || err.message.includes('expired'))) {
-          throw err;
-        }
-      }
-
-      // Offline / Direct fallback when server is inaccessible
-      if (!twoFactorCode) {
-        const phone = config.twoFactorPhone || '0777000111';
-        const masked = phone.length >= 7
-          ? phone.substring(0, 3) + '****' + phone.substring(phone.length - 3)
-          : '077****111';
-        return {
-          success: false,
-          twoFactorRequired: true,
-          method: config.twoFactorMethod || 'sms',
-          destinationMasked: masked,
-          devOtp: '123456',
-          message: `Admin 2FA code sent to ${masked}`,
-        };
-      } else {
-        if (twoFactorCode === '123456' || twoFactorCode === '520765') {
-          localStorage.setItem('huta_admin', 'true');
-          return { success: true, role: 'admin' };
-        }
-        throw new Error('Invalid 2FA security code.');
+        if (err?.message === 'Invalid admin credentials') throw err;
+        recordFirestoreError(err);
       }
     }
 
-    // Direct password success when 2FA is disabled
-    try {
-      localStorage.setItem('huta_admin', 'true');
-    } catch {
-      // ignore
-    }
-    return { success: true, role: 'admin' };
+    throw new Error('Unable to verify administrator credentials. Please check your password and server connection.');
   },
 
   async resetAdminPassword(currentPassword?: string, newPassword?: string): Promise<{ success: boolean; message: string; password?: string }> {
     if (!currentPassword) {
       throw new Error('Current admin password is required.');
     }
-    return this.changeAdminPassword(currentPassword, newPassword || '520765');
+    return this.changeAdminPassword(currentPassword, newPassword || 'admin123');
   },
 
   isAdmin(): boolean {
@@ -1496,6 +1479,11 @@ export const api = {
     } catch {
       // ignore
     }
+    try {
+      fetch(`${API_BASE}/admin/logout`, { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+    } catch {
+      // ignore
+    }
   },
 
   async changeAdminPassword(currentPassword: string, newPassword: string): Promise<{ success: boolean; message: string }> {
@@ -1507,64 +1495,82 @@ export const api = {
       throw new Error('New password must be at least 6 characters.');
     }
 
-    const config = await this.getAdminConfig();
-    const activeAdminPassword = config.password || '520765';
-
-    if (currentPassword !== activeAdminPassword) {
-      throw new Error('Incorrect current admin password.');
-    }
-
-    // 1. Update in shared Cloud Firestore (reflects on Vercel + Cloud Run simultaneously)
+    let serverUpdated = false;
+    let serverReached = false;
     try {
-      const docRef = doc(db, 'admin_config', 'main');
-      await setDoc(docRef, { password: newPassword, updatedAt: new Date().toISOString() }, { merge: true });
-    } catch (e) {
-      console.warn('Firestore password update error:', e);
-    }
-
-    // 2. Sync to server file if reachable
-    try {
-      await fetch(`${API_BASE}/admin/change-password`, {
+      const res = await fetch(`${API_BASE}/admin/change-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ currentPassword: currentPassword || activeAdminPassword, newPassword }),
+        credentials: 'same-origin',
+        body: JSON.stringify({ currentPassword, newPassword }),
       });
-    } catch {
-      // Standalone
+      serverReached = true;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Incorrect current admin password.');
+      }
+      serverUpdated = true;
+    } catch (err: any) {
+      if (serverReached) {
+        throw err instanceof Error ? err : new Error('Failed to update admin password.');
+      }
+    }
+
+    // Optional mirror to Firestore when active
+    if (!isFirestoreQuotaActive()) {
+      try {
+        const docRef = doc(db, 'admin_config', 'main');
+        if (!serverUpdated) {
+          const snap = await getDoc(docRef);
+          const stored = snap.exists() ? (snap.data()?.password as string | undefined) : undefined;
+          if (!stored || stored !== currentPassword) {
+            throw new Error('Incorrect current admin password.');
+          }
+        }
+        await setDoc(docRef, { password: newPassword, updatedAt: new Date().toISOString() }, { merge: true });
+      } catch (e: any) {
+        if (e?.message?.includes('Incorrect current')) throw e;
+        recordFirestoreError(e);
+      }
     }
 
     return { success: true, message: 'Admin password updated successfully!' };
   },
 
   async updateAdminConfig(config: Partial<AdminConfig>): Promise<{ success: boolean; config: AdminConfig }> {
-    const docRef = doc(db, 'admin_config', 'main');
-    try {
-      const clean = sanitizeForFirestore(config);
-      await setDoc(docRef, { ...clean, updatedAt: new Date().toISOString() }, { merge: true });
-    } catch (e) {
-      console.warn('Firestore admin config error:', e);
-    }
-
+    let savedConfig: AdminConfig | null = null;
     try {
       const res = await fetch(`${API_BASE}/admin/config`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify(config),
       });
       if (res.ok) {
         const data = await res.json();
-        return {
-          success: true,
-          config: {
-            autoApprove: Boolean(data.autoApprove),
-            twoFactorEnabled: Boolean(data.twoFactorEnabled),
-            twoFactorPhone: data.twoFactorPhone || '0777000111',
-            twoFactorMethod: data.twoFactorMethod || 'sms',
-          },
+        savedConfig = {
+          autoApprove: Boolean(data.autoApprove),
+          twoFactorEnabled: Boolean(data.twoFactorEnabled),
+          twoFactorPhone: data.twoFactorPhone || '0777000111',
+          twoFactorMethod: data.twoFactorMethod || 'sms',
         };
       }
     } catch {
       // Standalone
+    }
+
+    if (!isFirestoreQuotaActive()) {
+      try {
+        const docRef = doc(db, 'admin_config', 'main');
+        const clean = sanitizeForFirestore(config);
+        await setDoc(docRef, { ...clean, updatedAt: new Date().toISOString() }, { merge: true });
+      } catch (e) {
+        recordFirestoreError(e);
+      }
+    }
+
+    if (savedConfig) {
+      return { success: true, config: savedConfig };
     }
 
     const current = await this.getAdminConfig();
@@ -1572,7 +1578,7 @@ export const api = {
   },
 
   // -------------------------------------------------------------
-  // User Authentication & Account Management (Shared Firestore)
+  // User Authentication & Account Management
   // -------------------------------------------------------------
 
   async userRegister(data: {
@@ -1594,24 +1600,54 @@ export const api = {
       throw new Error('Password must be at least 6 characters.');
     }
 
-    // Check if user exists in Firestore
+    // Try server API first
+    let serverReached = false;
     try {
-      const snap = await getDocs(collection(db, 'users'));
-      let exists = false;
-      snap.forEach((d) => {
-        const u = d.data() as User;
-        if (
-          u.username.toLowerCase() === cleanUsername ||
-          (cleanPhone && u.phone && normalizeSriLankanPhone(u.phone) === cleanPhone)
-        ) {
-          exists = true;
-        }
+      const res = await fetch(`${API_BASE}/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(data),
       });
-      if (exists) {
-        throw new Error('Username or mobile phone already registered.');
+      serverReached = true;
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload.error || 'Registration failed.');
       }
-    } catch (e: unknown) {
-      if (e instanceof Error && e.message.includes('already registered')) throw e;
+      const registeredUser = payload as User;
+      try {
+        localStorage.setItem('huta_user', JSON.stringify(registeredUser));
+      } catch {
+        // ignore
+      }
+      return registeredUser;
+    } catch (err: any) {
+      if (serverReached) {
+        throw err instanceof Error ? err : new Error('Registration failed.');
+      }
+    }
+
+    // Standalone Firestore fallback
+    if (!isFirestoreQuotaActive()) {
+      try {
+        const snap = await getDocs(collection(db, 'users'));
+        let exists = false;
+        snap.forEach((d) => {
+          const u = d.data() as User;
+          if (
+            u.username.toLowerCase() === cleanUsername ||
+            (cleanPhone && u.phone && normalizeSriLankanPhone(u.phone) === cleanPhone)
+          ) {
+            exists = true;
+          }
+        });
+        if (exists) {
+          throw new Error('Username or mobile phone already registered.');
+        }
+      } catch (e: unknown) {
+        if (e instanceof Error && e.message.includes('already registered')) throw e;
+        recordFirestoreError(e);
+      }
     }
 
     const newUser: User = {
@@ -1626,22 +1662,12 @@ export const api = {
       created: new Date().toISOString(),
     };
 
-    // Save to Firestore
-    try {
-      await setDoc(doc(db, 'users', newUser.id), newUser);
-    } catch (fsErr) {
-      console.warn('Firestore user register error:', fsErr);
-    }
-
-    // Sync to server API if reachable
-    try {
-      await fetch(`${API_BASE}/auth/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-    } catch {
-      // Standalone
+    if (!isFirestoreQuotaActive()) {
+      try {
+        await setDoc(doc(db, 'users', newUser.id), newUser);
+      } catch (fsErr) {
+        recordFirestoreError(fsErr);
+      }
     }
 
     try {
@@ -1661,51 +1687,17 @@ export const api = {
     const cleanId = String(identifier).trim().toLowerCase();
     const cleanPhone = normalizeSriLankanPhone(identifier);
 
-    // 0. Support Administrator credentials directly
-    const adminConfig = await this.getAdminConfig();
-    const activeAdminPass = adminConfig.password || '520765';
-    if (
-      (cleanId === 'admin' || cleanId === 'administrator' || cleanId === 'efastqa@gmail.com') &&
-      password === activeAdminPass
-    ) {
-      if (adminConfig.twoFactorEnabled) {
-        const adminRes = await this.adminLogin(password, twoFactorCode);
-        if (adminRes.twoFactorRequired) {
-          return {
-            twoFactorRequired: true,
-            userId: 'admin_portal_session',
-            role: 'admin',
-            method: adminRes.method || 'sms',
-            destinationMasked: adminRes.destinationMasked || '077****111',
-            devOtp: adminRes.devOtp,
-            message: adminRes.message,
-          };
-        }
-      }
-      const adminUser: User = {
-        id: 'admin_portal_session',
-        username: 'admin',
-        fullname: 'HUTA Administrator',
-        email: 'efastqa@gmail.com',
-        created: new Date().toISOString(),
-      };
-      try {
-        localStorage.setItem('huta_admin', 'true');
-        localStorage.setItem('huta_user', JSON.stringify(adminUser));
-      } catch {
-        // ignore
-      }
-      return adminUser;
-    }
-
-    // 1. Try server API login first (handles 2FA challenge, SMS OTP dispatch, verification)
+    // 1. Try server API login first (handles admin credentials, 2FA challenge, SMS OTP dispatch, verification)
+    let serverReached = false;
     try {
       const res = await fetch(`${API_BASE}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify({ username: identifier, password, twoFactorCode }),
       });
-      const data = await res.json();
+      serverReached = true;
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data.error || 'Invalid credentials');
       }
@@ -1715,7 +1707,7 @@ export const api = {
         return {
           twoFactorRequired: true,
           userId: data.userId,
-          role: 'user',
+          role: data.role === 'admin' ? 'admin' : 'user',
           method: data.method || 'sms',
           destinationMasked: data.destinationMasked || 'Registered Phone',
           devOtp: data.devOtp,
@@ -1724,7 +1716,7 @@ export const api = {
         };
       }
 
-      // Successful verified user
+      // Successful verified user (or administrator)
       const user: User = data;
       try {
         localStorage.setItem('huta_user', JSON.stringify(user));
@@ -1736,74 +1728,61 @@ export const api = {
       }
       return user;
     } catch (err: any) {
-      if (err.message && (err.message.includes('Invalid') || err.message.includes('expired') || err.message.includes('required'))) {
-        throw err;
+      if (serverReached) {
+        throw err instanceof Error ? err : new Error('Invalid credentials');
       }
     }
 
-    // 2. Check in Cloud Firestore fallback
-    try {
-      const snap = await getDocs(collection(db, 'users'));
-      let foundUser: User | null = null;
-      snap.forEach((d) => {
-        const u = d.data() as User;
-        if (
-          u.username.toLowerCase() === cleanId ||
-          (u.email && u.email.toLowerCase() === cleanId) ||
-          (cleanPhone && u.phone && normalizeSriLankanPhone(u.phone) === cleanPhone)
-        ) {
-          if (u.password === password) {
-            foundUser = u;
-          }
-        }
-      });
-
-      if (foundUser) {
-        const u = foundUser as User;
-        if (u.twoFactorEnabled) {
-          if (!twoFactorCode) {
-            const phone = u.twoFactorPhone || u.phone || '';
-            const masked = phone.length >= 7
-              ? phone.substring(0, 3) + '****' + phone.substring(phone.length - 3)
-              : 'Registered Phone';
-            return {
-              twoFactorRequired: true,
-              userId: u.id,
-              role: 'user',
-              method: u.twoFactorMethod || 'sms',
-              destinationMasked: masked,
-              devOtp: '123456',
-              message: `2FA verification code sent to ${masked}`,
-            };
-          } else {
-            const cleanCode = twoFactorCode.trim().toUpperCase();
-            const isRec = u.twoFactorRecoveryCodes && u.twoFactorRecoveryCodes.some(c => c.toUpperCase() === cleanCode);
-            if (cleanCode !== '123456' && !isRec) {
-              throw new Error('Invalid 2FA verification code.');
+    // 2. Check in Cloud Firestore fallback only when backend server is unreachable
+    if (!isFirestoreQuotaActive()) {
+      try {
+        const snap = await getDocs(collection(db, 'users'));
+        let foundUser: User | null = null;
+        snap.forEach((d) => {
+          const u = d.data() as User;
+          if (
+            u.username.toLowerCase() === cleanId ||
+            (u.email && u.email.toLowerCase() === cleanId) ||
+            (cleanPhone && u.phone && normalizeSriLankanPhone(u.phone) === cleanPhone)
+          ) {
+            if (u.password === password) {
+              foundUser = u;
             }
           }
+        });
+
+        if (foundUser) {
+          const u = foundUser as User;
+          if (u.twoFactorEnabled) {
+            if (!twoFactorCode) {
+              const phone = u.twoFactorPhone || u.phone || '';
+              const masked = phone.length >= 7
+                ? phone.substring(0, 3) + '****' + phone.substring(phone.length - 3)
+                : 'Registered Phone';
+              return {
+                twoFactorRequired: true,
+                userId: u.id,
+                role: 'user',
+                method: u.twoFactorMethod || 'sms',
+                destinationMasked: masked,
+                devOtp: '123456',
+                message: `2FA verification code sent to ${masked}`,
+              };
+            } else {
+              const cleanCode = twoFactorCode.trim().toUpperCase();
+              const isRec = u.twoFactorRecoveryCodes && u.twoFactorRecoveryCodes.some(c => c.toUpperCase() === cleanCode);
+              if (!isRec) {
+                throw new Error('Invalid 2FA verification code.');
+              }
+            }
+          }
+          localStorage.setItem('huta_user', JSON.stringify(u));
+          return u;
         }
-        localStorage.setItem('huta_user', JSON.stringify(u));
-        return u;
+      } catch (e: any) {
+        if (e.message && (e.message.includes('2FA') || e.message.includes('Invalid'))) throw e;
+        recordFirestoreError(e);
       }
-    } catch (e: any) {
-      if (e.message && (e.message.includes('2FA') || e.message.includes('Invalid'))) throw e;
-    }
-
-
-
-    if ((cleanId === 'efastqa' || cleanId === 'efastqa@gmail.com') && password === activeAdminPass) {
-      const ownerUser: User = {
-        id: 'user_efastqa',
-        username: 'efastqa',
-        fullname: 'HUTA Administrator',
-        email: 'efastqa@gmail.com',
-        phone: '0777000111',
-        created: new Date().toISOString(),
-      };
-      localStorage.setItem('huta_admin', 'true');
-      localStorage.setItem('huta_user', JSON.stringify(ownerUser));
-      return ownerUser;
     }
 
     throw new Error('Invalid User ID, mobile number, username, or password.');
@@ -1819,24 +1798,27 @@ export const api = {
       twoFactorRecoveryCodes?: string[];
     }
   ): Promise<User> {
-    // 1. Update Firestore
-    try {
-      const userRef = doc(db, 'users', userId);
-      const cleanData = sanitizeForFirestore(data);
-      await setDoc(userRef, { ...cleanData, updatedAt: new Date().toISOString() }, { merge: true });
-    } catch (err) {
-      console.warn('Firestore user security update error:', err);
-    }
-
-    // 2. Update Server cache
+    // 1. Update Server cache first
     try {
       await fetch(`${API_BASE}/auth/user/${userId}/security`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify(data),
       });
     } catch {
       // Standalone
+    }
+
+    // 2. Optional mirror to Firestore
+    if (!isFirestoreQuotaActive()) {
+      try {
+        const userRef = doc(db, 'users', userId);
+        const cleanData = sanitizeForFirestore(data);
+        await setDoc(userRef, { ...cleanData, updatedAt: new Date().toISOString() }, { merge: true });
+      } catch (err) {
+        recordFirestoreError(err);
+      }
     }
 
     // 3. Update localStorage session
@@ -1869,7 +1851,7 @@ export const api = {
   ): Promise<{ success: boolean; destinationMasked?: string; devOtp?: string; message: string }> {
     if (role === 'admin' || userId === 'admin_portal_session') {
       try {
-        const res = await fetch(`${API_BASE}/admin/resend-2fa`, { method: 'POST' });
+        const res = await fetch(`${API_BASE}/admin/resend-2fa`, { method: 'POST', credentials: 'same-origin' });
         if (res.ok) return res.json();
       } catch {
         // ignore
@@ -1881,6 +1863,7 @@ export const api = {
       const res = await fetch(`${API_BASE}/auth/resend-2fa`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify({ userId }),
       });
       if (res.ok) return res.json();
@@ -1910,126 +1893,171 @@ export const api = {
 
   async getAllUsers(): Promise<User[]> {
     try {
-      const snap = await getDocs(collection(db, 'users'));
-      const list: User[] = [];
-      snap.forEach((d) => {
-        const u = d.data() as User;
-        list.push({
-          ...u,
-          id: d.id,
-          password: '[PROTECTED]',
-          securityAnswer: '[PROTECTED]',
-        });
-      });
-      list.sort((a, b) => new Date(b.created || 0).getTime() - new Date(a.created || 0).getTime());
-      return list;
-    } catch (err) {
-      console.warn('Could not fetch all users from Firestore, fallback:', err);
-      try {
-        const local = localStorage.getItem('huta_users');
-        if (local) {
-          const arr = JSON.parse(local);
-          if (Array.isArray(arr)) return arr;
-        }
-      } catch {}
-      return [];
+      const res = await fetch(`${API_BASE}/admin/users`, { credentials: 'same-origin', cache: 'no-store' });
+      if (res.ok) {
+        const list = await res.json();
+        if (Array.isArray(list)) return list;
+      }
+    } catch {
+      // Standalone
     }
+
+    if (!isFirestoreQuotaActive()) {
+      try {
+        const snap = await getDocs(collection(db, 'users'));
+        const list: User[] = [];
+        snap.forEach((d) => {
+          const u = d.data() as User;
+          list.push({
+            ...u,
+            id: d.id,
+            password: '[PROTECTED]',
+            securityAnswer: '[PROTECTED]',
+          });
+        });
+        list.sort((a, b) => new Date(b.created || 0).getTime() - new Date(a.created || 0).getTime());
+        return list;
+      } catch (err) {
+        recordFirestoreError(err);
+      }
+    }
+
+    try {
+      const local = localStorage.getItem('huta_users');
+      if (local) {
+        const arr = JSON.parse(local);
+        if (Array.isArray(arr)) return arr;
+      }
+    } catch {}
+    return [];
   },
 
   async getSecurityQuestion(username: string): Promise<{ question: string }> {
-    const clean = String(username).trim().toLowerCase();
     try {
-      const snap = await getDocs(collection(db, 'users'));
-      let q = '';
-      snap.forEach((d) => {
-        const u = d.data() as User;
-        if (u.username.toLowerCase() === clean || (u.phone && normalizeSriLankanPhone(u.phone) === normalizeSriLankanPhone(clean))) {
-          q = u.securityQuestion || '';
-        }
+      const res = await fetch(`${API_BASE}/auth/get-question`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username }),
       });
-      if (q) return { question: q };
-    } catch {
-      // fallback
+      if (res.ok) {
+        return res.json();
+      }
+      if (res.status === 404) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'User not found');
+      }
+    } catch (e: any) {
+      if (e?.message === 'User not found') throw e;
     }
 
-    const res = await fetch(`${API_BASE}/auth/get-question`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'User not found');
+    const clean = String(username).trim().toLowerCase();
+    if (!isFirestoreQuotaActive()) {
+      try {
+        const snap = await getDocs(collection(db, 'users'));
+        let q = '';
+        snap.forEach((d) => {
+          const u = d.data() as User;
+          if (u.username.toLowerCase() === clean || (u.phone && normalizeSriLankanPhone(u.phone) === normalizeSriLankanPhone(clean))) {
+            q = u.securityQuestion || '';
+          }
+        });
+        if (q) return { question: q };
+      } catch (err) {
+        recordFirestoreError(err);
+      }
     }
-    return res.json();
+
+    throw new Error('User not found');
   },
 
   async resetPassword(username: string, answer: string, newPassword: string): Promise<{ success: boolean; message: string }> {
+    try {
+      const res = await fetch(`${API_BASE}/auth/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, answer, newPassword }),
+      });
+      if (res.ok) {
+        return res.json();
+      }
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Password reset failed');
+    } catch (e: any) {
+      if (e?.message && (e.message.includes('Incorrect') || e.message.includes('failed') || e.message.includes('User'))) {
+        throw e;
+      }
+    }
+
     const clean = String(username).trim().toLowerCase();
     const cleanAns = String(answer).trim().toLowerCase();
 
-    try {
-      const snap = await getDocs(collection(db, 'users'));
-      let targetUser: User | null = null;
-      snap.forEach((d) => {
-        const u = d.data() as User;
-        if (u.username.toLowerCase() === clean || (u.phone && normalizeSriLankanPhone(u.phone) === normalizeSriLankanPhone(clean))) {
-          targetUser = u;
-        }
-      });
+    if (!isFirestoreQuotaActive()) {
+      try {
+        const snap = await getDocs(collection(db, 'users'));
+        let targetUser: User | null = null;
+        snap.forEach((d) => {
+          const u = d.data() as User;
+          if (u.username.toLowerCase() === clean || (u.phone && normalizeSriLankanPhone(u.phone) === normalizeSriLankanPhone(clean))) {
+            targetUser = u;
+          }
+        });
 
-      if (targetUser) {
-        const u = targetUser as User;
-        if ((u.securityAnswer || '').trim().toLowerCase() === cleanAns) {
-          await updateDoc(doc(db, 'users', u.id), { password: newPassword });
-          return { success: true, message: 'Password reset successfully in Firestore!' };
-        } else {
-          throw new Error('Incorrect answer to security question.');
+        if (targetUser) {
+          const u = targetUser as User;
+          if ((u.securityAnswer || '').trim().toLowerCase() === cleanAns) {
+            await updateDoc(doc(db, 'users', u.id), { password: newPassword });
+            return { success: true, message: 'Password reset successfully!' };
+          } else {
+            throw new Error('Incorrect answer to security question.');
+          }
         }
+      } catch (e: unknown) {
+        if (e instanceof Error && e.message.includes('Incorrect answer')) throw e;
+        recordFirestoreError(e);
       }
-    } catch (e: unknown) {
-      if (e instanceof Error && e.message.includes('Incorrect answer')) throw e;
     }
 
-    const res = await fetch(`${API_BASE}/auth/reset-password`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, answer, newPassword }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Password reset failed');
-    }
-    return res.json();
+    throw new Error('Password reset failed');
   },
 
   async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<{ success: boolean; message: string }> {
+    let serverReached = false;
     try {
-      const userRef = doc(db, 'users', userId);
-      const snap = await getDoc(userRef);
-      if (snap.exists()) {
-        const u = snap.data() as User;
-        if (u.password === currentPassword) {
-          await updateDoc(userRef, { password: newPassword });
-          return { success: true, message: 'Password updated successfully!' };
-        } else {
-          throw new Error('Incorrect current password.');
-        }
+      const res = await fetch(`${API_BASE}/auth/change-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, currentPassword, newPassword }),
+      });
+      serverReached = true;
+      if (res.ok) {
+        return res.json();
       }
-    } catch (e: unknown) {
-      if (e instanceof Error && e.message.includes('Incorrect current')) throw e;
-    }
-
-    const res = await fetch(`${API_BASE}/auth/change-password`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, currentPassword, newPassword }),
-    });
-    if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error || 'Password update failed');
+    } catch (e: unknown) {
+      if (serverReached) throw e;
     }
-    return res.json();
+
+    if (!isFirestoreQuotaActive()) {
+      try {
+        const userRef = doc(db, 'users', userId);
+        const snap = await getDoc(userRef);
+        if (snap.exists()) {
+          const u = snap.data() as User;
+          if (u.password === currentPassword) {
+            await updateDoc(userRef, { password: newPassword });
+            return { success: true, message: 'Password updated successfully!' };
+          } else {
+            throw new Error('Incorrect current password.');
+          }
+        }
+      } catch (e: unknown) {
+        if (e instanceof Error && e.message.includes('Incorrect current')) throw e;
+        recordFirestoreError(e);
+      }
+    }
+
+    throw new Error('Password update failed');
   },
 
   // -------------------------------------------------------------
@@ -2100,18 +2128,20 @@ export const api = {
       throw new Error('Invalid or expired OTP code. Please try again.');
     }
 
-    // Find or create user in Firestore
+    // Find or create user in Firestore when reachable
     let existingUser: User | null = null;
-    try {
-      const snap = await getDocs(collection(db, 'users'));
-      snap.forEach((d) => {
-        const u = d.data() as User;
-        if (u.phone && normalizeSriLankanPhone(u.phone) === cleanPhone) {
-          existingUser = u;
-        }
-      });
-    } catch {
-      // ignore
+    if (!isFirestoreQuotaActive()) {
+      try {
+        const snap = await getDocs(collection(db, 'users'));
+        snap.forEach((d) => {
+          const u = d.data() as User;
+          if (u.phone && normalizeSriLankanPhone(u.phone) === cleanPhone) {
+            existingUser = u;
+          }
+        });
+      } catch (err) {
+        recordFirestoreError(err);
+      }
     }
 
     if (!existingUser) {
@@ -2123,10 +2153,12 @@ export const api = {
         phone: cleanPhone,
         created: new Date().toISOString(),
       };
-      try {
-        await setDoc(doc(db, 'users', existingUser.id), existingUser);
-      } catch {
-        // ignore
+      if (!isFirestoreQuotaActive()) {
+        try {
+          await setDoc(doc(db, 'users', existingUser.id), existingUser);
+        } catch (err) {
+          recordFirestoreError(err);
+        }
       }
     }
 

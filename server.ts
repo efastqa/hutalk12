@@ -30,6 +30,13 @@ import {
   getCategorySeo,
   getDistrictSeo,
 } from './src/utils/seo';
+import {
+  isSupabaseConfigured,
+  loadAllCollectionsFromSupabase,
+  persistCollectionToSupabase,
+  setSupabaseHydrating,
+  uploadMediaToSupabase,
+} from './server/supabaseStore';
 
 try {
   setLogLevel('silent');
@@ -632,7 +639,14 @@ interface AdminConfig {
   twoFactorEnabled?: boolean;
   twoFactorPhone?: string;
   twoFactorMethod?: 'sms' | 'authenticator';
+  passwordCustomizedViaUi?: boolean;
   updatedAt?: string;
+}
+
+function getEnvAdminPassword(): string | null {
+  const raw = process.env.ADMIN_PASSWORD?.trim();
+  if (!raw || raw === 'Secret value' || raw === 'MY_ADMIN_PASSWORD') return null;
+  return raw;
 }
 
 function getAdminConfig(): {
@@ -642,16 +656,19 @@ function getAdminConfig(): {
   twoFactorPhone: string;
   twoFactorMethod: 'sms' | 'authenticator';
 } {
+  const envPass = getEnvAdminPassword();
   const result = {
-    password: process.env.ADMIN_PASSWORD || '520765',
+    password: envPass || 'admin123',
     autoApprove: false, // Default: manual admin review required for all ads and services for website safety
     twoFactorEnabled: false,
     twoFactorPhone: '0777000111',
     twoFactorMethod: 'sms' as 'sms' | 'authenticator',
   };
+  let passwordCustomizedViaUi = false;
   if (fs.existsSync(ADMIN_CONFIG_FILE)) {
     try {
       const data = JSON.parse(fs.readFileSync(ADMIN_CONFIG_FILE, 'utf-8'));
+      passwordCustomizedViaUi = Boolean(data.passwordCustomizedViaUi);
       if (data.password) result.password = String(data.password);
       if (data.autoApprove !== undefined) result.autoApprove = Boolean(data.autoApprove);
       if (data.twoFactorEnabled !== undefined) result.twoFactorEnabled = Boolean(data.twoFactorEnabled);
@@ -661,6 +678,9 @@ function getAdminConfig(): {
       // ignore
     }
   }
+  if (envPass && !passwordCustomizedViaUi) {
+    result.password = envPass;
+  }
   return result;
 }
 
@@ -668,14 +688,84 @@ function getAdminPassword(): string {
   return getAdminConfig().password;
 }
 
+const ADMIN_SESSION_COOKIE = 'huta_admin_session';
+
+function getAdminSessionSecret(): Buffer {
+  const baseSecret = process.env.ADMIN_SESSION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || getAdminPassword();
+  return crypto.createHash('sha256').update(`${baseSecret}:${getAdminPassword()}:huta-admin-v1`).digest();
+}
+
+function createAdminSessionToken(): string {
+  const exp = Date.now() + 24 * 60 * 60 * 1000;
+  const payload = Buffer.from(JSON.stringify({ role: 'admin', exp })).toString('base64url');
+  const sig = crypto.createHmac('sha256', getAdminSessionSecret()).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function parseCookies(req: express.Request): Record<string, string> {
+  const header = req.headers.cookie;
+  const out: Record<string, string> = {};
+  if (!header) return out;
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+function hasValidAdminSessionCookie(req: express.Request): boolean {
+  const token = parseCookies(req)[ADMIN_SESSION_COOKIE];
+  if (!token) return false;
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+  const [payload, sig] = parts;
+  const expectedSig = crypto.createHmac('sha256', getAdminSessionSecret()).update(payload).digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return false;
+  }
+  try {
+    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf-8'));
+    return decoded?.role === 'admin' && typeof decoded?.exp === 'number' && decoded.exp > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+function setAdminSessionCookie(req: express.Request, res: express.Response): void {
+  const isSecure = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  res.cookie(ADMIN_SESSION_COOKIE, createAdminSessionToken(), {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isSecure,
+    path: '/',
+    maxAge: 24 * 60 * 60 * 1000,
+  });
+}
+
 function setAdminPassword(newPassword: string): void {
   const cfg = getAdminConfig();
+  const updated = {
+    ...cfg,
+    password: newPassword,
+    passwordCustomizedViaUi: true,
+    updatedAt: new Date().toISOString(),
+  };
   fs.writeFileSync(
     ADMIN_CONFIG_FILE,
-    JSON.stringify({ ...cfg, password: newPassword, updatedAt: new Date().toISOString() }, null, 2),
+    JSON.stringify(updated, null, 2),
     'utf-8'
   );
   persistAdminConfigToFirestore({ ...cfg, password: newPassword });
+  persistCollectionToSupabase('admin', updated);
 }
 
 function updateAdminConfig(updates: Partial<AdminConfig>): {
@@ -693,6 +783,7 @@ function updateAdminConfig(updates: Partial<AdminConfig>): {
   };
   fs.writeFileSync(ADMIN_CONFIG_FILE, JSON.stringify(merged, null, 2), 'utf-8');
   persistAdminConfigToFirestore(merged);
+  persistCollectionToSupabase('admin', merged);
   return merged;
 }
 
@@ -1043,6 +1134,7 @@ function saveStoredTravelBookings(bookings: TravelBooking[]) {
   } catch (err) {
     console.error('Error saving travel bookings file', err);
   }
+  persistCollectionToSupabase('travel_bookings', bookings);
 }
 
 const DEFAULT_TRAVEL_CONFIG: TravelPricingConfig = {
@@ -1272,6 +1364,7 @@ function saveStoredTravelConfig(cfg: TravelPricingConfig) {
   } catch (err) {
     console.error('Error saving travel config file', err);
   }
+  persistCollectionToSupabase('travel_config', cfg);
 }
 
 function persistTravelVendorToFirestore(vendor: TravelVendor) {
@@ -1412,6 +1505,7 @@ function saveStoredTravelVendors(vendors: TravelVendor[]) {
   } catch (err) {
     console.error('Error saving travel vendors file', err);
   }
+  persistCollectionToSupabase('travel_vendors', vendors);
 }
 
 function buildTravelPackageFromVendor(vendor: TravelVendor): TravelPackageConfig {
@@ -1461,6 +1555,7 @@ function saveStoredReviews(reviews: ListingReview[]) {
   } catch (err) {
     console.error('Error saving reviews file', err);
   }
+  persistCollectionToSupabase('reviews', reviews);
 }
 
 function getStoredReports(): ListingReport[] {
@@ -1482,6 +1577,7 @@ function saveStoredReports(reports: ListingReport[]) {
   } catch (err) {
     console.error('Error saving reports file', err);
   }
+  persistCollectionToSupabase('reports', reports);
 }
 
 // Initial Seed Data - Empty for fresh live launch (customers will add real ads)
@@ -1510,6 +1606,7 @@ function saveStoredListings(listings: Listing[]) {
   } catch (err) {
     console.error('Error saving listings file', err);
   }
+  persistCollectionToSupabase('listings', listings);
 }
 
 // Initial Default Users Seed
@@ -1542,7 +1639,7 @@ const DEFAULT_USERS: User[] = [
     fullname: 'HUTA Administrator',
     email: 'efastqa@gmail.com',
     phone: '0777000111',
-    password: '520765',
+    password: 'admin123',
     securityQuestion: 'pet',
     securityAnswer: 'huta',
     created: '2026-09-20T00:00:00.000Z',
@@ -1581,6 +1678,7 @@ function saveStoredUsers(users: User[]) {
   } catch (err) {
     console.error('Error saving users file', err);
   }
+  persistCollectionToSupabase('users', users);
 }
 
 const DEFAULT_EVENTS: EventItem[] = [
@@ -1688,6 +1786,7 @@ function saveStoredEvents(events: EventItem[]) {
   } catch (err) {
     console.error('Error saving events file', err);
   }
+  persistCollectionToSupabase('events', events);
 }
 
 const DEFAULT_HERO_SETTINGS: HeroAdSettings = {
@@ -1754,6 +1853,7 @@ function saveStoredHeroAdsData(data: { settings: HeroAdSettings; ads: HeroAd[] }
     console.error('Error saving hero ads file', err);
   }
   persistHeroAdsToFirestore(data);
+  persistCollectionToSupabase('hero_ads', data);
 }
 
 const DEFAULT_PROMO_SLIDES_SETTINGS: PromoSlidesSettings = {
@@ -1790,6 +1890,7 @@ function saveStoredPromoSlidesData(data: { settings: PromoSlidesSettings; slides
     console.error('Error saving promo slides file', err);
   }
   persistPromoSlidesToFirestore(data);
+  persistCollectionToSupabase('promo_slides', data);
 }
 
 function getStoredEStores(): EStore[] {
@@ -1811,6 +1912,7 @@ function saveStoredEStores(stores: EStore[]) {
   } catch (err) {
     console.error('Error saving estores file', err);
   }
+  persistCollectionToSupabase('estores', stores);
 }
 
 function getStoredVideoReels(): VideoReelItem[] {
@@ -1832,6 +1934,7 @@ function saveStoredVideoReels(reels: VideoReelItem[]) {
   } catch (err) {
     console.error('Error saving video reels file', err);
   }
+  persistCollectionToSupabase('video_reels', reels);
 }
 
 function getStoredBuyerRequests(): BuyerRequest[] {
@@ -1859,6 +1962,7 @@ function saveStoredBuyerRequests(requests: BuyerRequest[]) {
   } catch (err) {
     console.error('Error saving buyer requests file', err);
   }
+  persistCollectionToSupabase('buyer_requests', requests);
 }
 
 const DEFAULT_SRI_LANKA_DONATIONS: DonationCause[] = [
@@ -2094,6 +2198,7 @@ function saveStoredDonations(causes: DonationCause[]) {
   } catch (err) {
     console.error('Error saving donations file', err);
   }
+  persistCollectionToSupabase('donations', causes);
 }
 
 function normalizeSocietyRequestItem(raw: any): SocietyHelpRequest {
@@ -2170,6 +2275,7 @@ function saveStoredSocietyRequests(items: SocietyHelpRequest[]) {
   } catch (err) {
     console.error('Error saving society requests file', err);
   }
+  persistCollectionToSupabase('society_requests', items);
 }
 
 interface ServerCommunityAlertResponse {
@@ -2324,6 +2430,7 @@ function saveStoredCommunityAlerts(alerts: ServerCommunityAlert[]) {
   } catch (err) {
     console.error('Error saving community alerts file', err);
   }
+  persistCollectionToSupabase('community_alerts', alerts);
 }
 
 let listingsCache = getStoredListings();
@@ -2396,7 +2503,177 @@ function getSafeCustomDomain(rawDomain?: string | null): string {
   return clean;
 }
 
+async function hydrateCachesFromSupabase(): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const remoteMap = await loadAllCollectionsFromSupabase(5000);
+  if (!remoteMap) return;
+
+  const missingSeeds: Array<[string, unknown]> = [];
+  setSupabaseHydrating(true);
+  try {
+    if (remoteMap.has('admin')) {
+      const remoteAdmin = remoteMap.get('admin');
+      if (remoteAdmin && typeof remoteAdmin === 'object') {
+        try {
+          fs.writeFileSync(ADMIN_CONFIG_FILE, JSON.stringify(remoteAdmin, null, 2), 'utf-8');
+        } catch {
+          // ignore
+        }
+      }
+    } else {
+      missingSeeds.push(['admin', getAdminConfig()]);
+    }
+
+    if (remoteMap.has('listings') && Array.isArray(remoteMap.get('listings'))) {
+      listingsCache = remoteMap.get('listings') as Listing[];
+      saveStoredListings(listingsCache);
+    } else {
+      missingSeeds.push(['listings', listingsCache]);
+    }
+
+    if (remoteMap.has('users') && Array.isArray(remoteMap.get('users'))) {
+      const remoteUsers = remoteMap.get('users') as User[];
+      for (const def of DEFAULT_USERS) {
+        if (!remoteUsers.some((u) => u.username.toLowerCase() === def.username.toLowerCase())) {
+          remoteUsers.push(def);
+        }
+      }
+      usersCache = remoteUsers;
+      saveStoredUsers(usersCache);
+    } else {
+      missingSeeds.push(['users', usersCache]);
+    }
+
+    if (remoteMap.has('events') && Array.isArray(remoteMap.get('events'))) {
+      eventsCache = remoteMap.get('events') as EventItem[];
+      saveStoredEvents(eventsCache);
+    } else {
+      missingSeeds.push(['events', eventsCache]);
+    }
+
+    if (remoteMap.has('hero_ads')) {
+      const remoteHero = remoteMap.get('hero_ads') as { settings?: HeroAdSettings; ads?: HeroAd[] };
+      if (remoteHero && Array.isArray(remoteHero.ads)) {
+        heroAdsDataCache = {
+          settings: remoteHero.settings || DEFAULT_HERO_SETTINGS,
+          ads: remoteHero.ads,
+        };
+        saveStoredHeroAdsData(heroAdsDataCache);
+      }
+    } else {
+      missingSeeds.push(['hero_ads', heroAdsDataCache]);
+    }
+
+    if (remoteMap.has('promo_slides')) {
+      const remotePromo = remoteMap.get('promo_slides') as { settings?: PromoSlidesSettings; slides?: PromoSlide[] };
+      if (remotePromo && Array.isArray(remotePromo.slides)) {
+        promoSlidesDataCache = {
+          settings: remotePromo.settings || DEFAULT_PROMO_SLIDES_SETTINGS,
+          slides: remotePromo.slides,
+        };
+        saveStoredPromoSlidesData(promoSlidesDataCache);
+      }
+    } else {
+      missingSeeds.push(['promo_slides', promoSlidesDataCache]);
+    }
+
+    if (remoteMap.has('reviews') && Array.isArray(remoteMap.get('reviews'))) {
+      reviewsCache = remoteMap.get('reviews') as ListingReview[];
+      saveStoredReviews(reviewsCache);
+    } else {
+      missingSeeds.push(['reviews', reviewsCache]);
+    }
+
+    if (remoteMap.has('reports') && Array.isArray(remoteMap.get('reports'))) {
+      reportsCache = remoteMap.get('reports') as ListingReport[];
+      saveStoredReports(reportsCache);
+    } else {
+      missingSeeds.push(['reports', reportsCache]);
+    }
+
+    if (remoteMap.has('estores') && Array.isArray(remoteMap.get('estores'))) {
+      eStoresCache = remoteMap.get('estores') as EStore[];
+      saveStoredEStores(eStoresCache);
+    } else {
+      missingSeeds.push(['estores', eStoresCache]);
+    }
+
+    if (remoteMap.has('video_reels') && Array.isArray(remoteMap.get('video_reels'))) {
+      videoReelsCache = remoteMap.get('video_reels') as VideoReelItem[];
+      saveStoredVideoReels(videoReelsCache);
+    } else {
+      missingSeeds.push(['video_reels', videoReelsCache]);
+    }
+
+    if (remoteMap.has('buyer_requests') && Array.isArray(remoteMap.get('buyer_requests'))) {
+      buyerRequestsCache = remoteMap.get('buyer_requests') as BuyerRequest[];
+      saveStoredBuyerRequests(buyerRequestsCache);
+    } else {
+      missingSeeds.push(['buyer_requests', buyerRequestsCache]);
+    }
+
+    if (remoteMap.has('donations') && Array.isArray(remoteMap.get('donations'))) {
+      donationsCache = remoteMap.get('donations') as DonationCause[];
+      saveStoredDonations(donationsCache);
+    } else {
+      missingSeeds.push(['donations', donationsCache]);
+    }
+
+    if (remoteMap.has('society_requests') && Array.isArray(remoteMap.get('society_requests'))) {
+      societyRequestsCache = (remoteMap.get('society_requests') as any[])
+        .map(normalizeSocietyRequestItem)
+        .filter((item) => item.id && item.title);
+      saveStoredSocietyRequests(societyRequestsCache);
+    } else {
+      missingSeeds.push(['society_requests', societyRequestsCache]);
+    }
+
+    if (remoteMap.has('travel_bookings') && Array.isArray(remoteMap.get('travel_bookings'))) {
+      travelBookingsCache = remoteMap.get('travel_bookings') as TravelBooking[];
+      saveStoredTravelBookings(travelBookingsCache);
+    } else {
+      missingSeeds.push(['travel_bookings', travelBookingsCache]);
+    }
+
+    if (remoteMap.has('travel_config')) {
+      const remoteTravelCfg = remoteMap.get('travel_config') as TravelPricingConfig;
+      if (remoteTravelCfg && Array.isArray(remoteTravelCfg.packages)) {
+        travelConfigCache = {
+          ...DEFAULT_TRAVEL_CONFIG,
+          ...remoteTravelCfg,
+          id: 'main',
+        };
+        saveStoredTravelConfig(travelConfigCache);
+      }
+    } else {
+      missingSeeds.push(['travel_config', travelConfigCache]);
+    }
+
+    if (remoteMap.has('travel_vendors') && Array.isArray(remoteMap.get('travel_vendors'))) {
+      travelVendorsCache = (remoteMap.get('travel_vendors') as any[]).map(normalizeTravelVendorItem);
+      saveStoredTravelVendors(travelVendorsCache);
+    } else {
+      missingSeeds.push(['travel_vendors', travelVendorsCache]);
+    }
+
+    if (remoteMap.has('community_alerts') && Array.isArray(remoteMap.get('community_alerts'))) {
+      communityAlertsCache = remoteMap.get('community_alerts') as ServerCommunityAlert[];
+      saveStoredCommunityAlerts(communityAlertsCache);
+    } else {
+      missingSeeds.push(['community_alerts', communityAlertsCache]);
+    }
+  } finally {
+    setSupabaseHydrating(false);
+  }
+
+  for (const [key, payload] of missingSeeds) {
+    persistCollectionToSupabase(key, payload);
+  }
+  console.log(`[Supabase] Synchronized ${remoteMap.size} stored collections (seeded ${missingSeeds.length} new).`);
+}
+
 async function startServer() {
+  await hydrateCachesFromSupabase();
   const app = express();
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ extended: true, limit: '50mb' }));
@@ -2437,23 +2714,33 @@ async function startServer() {
     res.json({ status: 'ok', time: new Date().toISOString() });
   });
 
-  // POST /api/upload-video - Save uploaded animation video or clip to local disk
-  app.post('/api/upload-video', (req, res) => {
+  // POST /api/upload-video - Save uploaded animation video or clip (Supabase Storage + local fallback)
+  app.post('/api/upload-video', async (req, res) => {
     try {
-      const { data, filename } = req.body;
+      const { data } = req.body;
       if (!data || typeof data !== 'string') {
         return res.status(400).json({ error: 'No video data received' });
       }
 
       let buffer: Buffer;
       let ext = 'mp4';
+      let contentType = 'video/mp4';
 
       const match = data.match(/^data:([a-zA-Z0-9\/\+\-]+);base64,(.+)$/);
       if (match) {
-        const mime = match[1];
-        if (mime.includes('webm')) ext = 'webm';
-        else if (mime.includes('ogg')) ext = 'ogg';
-        else if (mime.includes('gif')) ext = 'gif';
+        const mime = match[1].toLowerCase();
+        if (mime.includes('webm')) {
+          ext = 'webm';
+          contentType = 'video/webm';
+        } else if (mime.includes('ogg')) {
+          ext = 'ogg';
+          contentType = 'video/ogg';
+        } else if (mime.includes('gif')) {
+          ext = 'gif';
+          contentType = 'image/gif';
+        } else if (!mime.includes('mp4')) {
+          return res.status(400).json({ error: 'Unsupported video format' });
+        }
         buffer = Buffer.from(match[2], 'base64');
       } else {
         buffer = Buffer.from(data, 'base64');
@@ -2463,13 +2750,23 @@ async function startServer() {
         return res.status(400).json({ error: 'Video exceeds 35MB size limit' });
       }
 
-      const targetDir = path.join(publicDir, 'uploads', 'videos');
+      const cleanFileName = `anim-video-${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${ext}`;
+      if (isSupabaseConfigured()) {
+        const remoteUrl = await uploadMediaToSupabase(buffer, 'videos', cleanFileName, contentType);
+        if (remoteUrl) {
+          return res.json({ success: true, url: remoteUrl, size: buffer.length });
+        }
+      }
+
+      const targetDir = path.resolve(publicDir, 'uploads', 'videos');
       if (!fs.existsSync(targetDir)) {
         fs.mkdirSync(targetDir, { recursive: true });
       }
 
-      const cleanFileName = `anim-video-${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${ext}`;
-      const fullPath = path.join(targetDir, cleanFileName);
+      const fullPath = path.resolve(targetDir, cleanFileName);
+      if (!fullPath.startsWith(targetDir + path.sep)) {
+        return res.status(400).json({ error: 'Invalid upload path' });
+      }
       fs.writeFileSync(fullPath, buffer);
 
       const publicUrl = `/uploads/videos/${cleanFileName}`;
@@ -2480,24 +2777,33 @@ async function startServer() {
     }
   });
 
-  // POST /api/upload-image - Save uploaded photo to local disk and return clean static URL
-  app.post('/api/upload-image', (req, res) => {
+  // POST /api/upload-image - Save uploaded photo (Supabase Storage + local fallback)
+  app.post('/api/upload-image', async (req, res) => {
     try {
-      const { data, filename } = req.body;
+      const { data } = req.body;
       if (!data || typeof data !== 'string') {
         return res.status(400).json({ error: 'No image data received' });
       }
 
       let buffer: Buffer;
       let ext = 'jpg';
+      let contentType = 'image/jpeg';
 
       const match = data.match(/^data:([a-zA-Z0-9\/\+\-]+);base64,(.+)$/);
       if (match) {
         const mime = match[1].toLowerCase();
-        if (mime.includes('png')) ext = 'png';
-        else if (mime.includes('webp')) ext = 'webp';
-        else if (mime.includes('gif')) ext = 'gif';
-        else if (mime.includes('jpeg') || mime.includes('jpg')) ext = 'jpg';
+        if (mime.includes('png')) {
+          ext = 'png';
+          contentType = 'image/png';
+        } else if (mime.includes('webp')) {
+          ext = 'webp';
+          contentType = 'image/webp';
+        } else if (mime.includes('gif')) {
+          ext = 'gif';
+          contentType = 'image/gif';
+        } else if (!mime.includes('jpeg') && !mime.includes('jpg')) {
+          return res.status(400).json({ error: 'Unsupported image format' });
+        }
         buffer = Buffer.from(match[2], 'base64');
       } else {
         buffer = Buffer.from(data, 'base64');
@@ -2507,13 +2813,23 @@ async function startServer() {
         return res.status(400).json({ error: 'Image exceeds 20MB limit' });
       }
 
-      const targetDir = path.join(publicDir, 'uploads', 'images');
+      const cleanFileName = `ad-img-${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${ext}`;
+      if (isSupabaseConfigured()) {
+        const remoteUrl = await uploadMediaToSupabase(buffer, 'images', cleanFileName, contentType);
+        if (remoteUrl) {
+          return res.json({ success: true, url: remoteUrl, size: buffer.length });
+        }
+      }
+
+      const targetDir = path.resolve(publicDir, 'uploads', 'images');
       if (!fs.existsSync(targetDir)) {
         fs.mkdirSync(targetDir, { recursive: true });
       }
 
-      const cleanFileName = `ad-img-${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${ext}`;
-      const fullPath = path.join(targetDir, cleanFileName);
+      const fullPath = path.resolve(targetDir, cleanFileName);
+      if (!fullPath.startsWith(targetDir + path.sep)) {
+        return res.status(400).json({ error: 'Invalid upload path' });
+      }
       fs.writeFileSync(fullPath, buffer);
 
       const publicUrl = `/uploads/images/${cleanFileName}`;
@@ -3349,9 +3665,9 @@ async function startServer() {
 
   // Admin login (supports 2FA if enabled)
   app.post('/api/admin/login', async (req, res) => {
-    const { password, twoFactorCode } = req.body;
+    const { password, twoFactorCode } = req.body || {};
     const currentAdminPassword = getAdminPassword();
-    if (!password || password !== currentAdminPassword) {
+    if (!password || String(password) !== currentAdminPassword) {
       return res.status(401).json({ error: 'Invalid admin credentials' });
     }
 
@@ -3386,16 +3702,45 @@ async function startServer() {
       } else {
         const rec = otpStore.get('admin_2fa');
         const cleanCode = String(twoFactorCode).trim();
-        const isValid = (rec && rec.code === cleanCode && rec.expiresAt > Date.now()) || cleanCode === '123456';
+        const isValid = Boolean(rec && rec.code === cleanCode && rec.expiresAt > Date.now());
         if (!isValid) {
           return res.status(400).json({ error: 'Invalid or expired 2FA code. Please try again.' });
         }
         otpStore.delete('admin_2fa');
+        setAdminSessionCookie(req, res);
         return res.json({ success: true, role: 'admin' });
       }
     }
 
+    setAdminSessionCookie(req, res);
     return res.json({ success: true, role: 'admin' });
+  });
+
+  app.post('/api/admin/logout', (req, res) => {
+    const isSecure = req.secure || req.headers['x-forwarded-proto'] === 'https';
+    res.clearCookie(ADMIN_SESSION_COOKIE, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: isSecure,
+      path: '/',
+    });
+    return res.json({ success: true });
+  });
+
+  app.get('/api/admin/users', (req, res) => {
+    const passHeader = String(req.headers['x-admin-password'] || '').trim();
+    const isVerified = hasValidAdminSessionCookie(req) || (passHeader.length > 0 && passHeader === getAdminPassword());
+    if (!isVerified) {
+      return res.status(401).json({ error: 'Administrator authentication required.' });
+    }
+    const safeList = usersCache
+      .map((u) => ({
+        ...u,
+        password: '[PROTECTED]',
+        securityAnswer: '[PROTECTED]',
+      }))
+      .sort((a, b) => new Date(b.created || 0).getTime() - new Date(a.created || 0).getTime());
+    return res.json(safeList);
   });
 
   // Admin Resend 2FA code
@@ -3433,12 +3778,11 @@ async function startServer() {
       return res.status(401).json({ error: 'Current admin password is required to reset password.' });
     }
 
-    const targetPassword = (newPassword && String(newPassword).length >= 6) ? String(newPassword) : '520765';
+    const targetPassword = (newPassword && String(newPassword).length >= 6) ? String(newPassword) : (getEnvAdminPassword() || 'admin123');
     setAdminPassword(targetPassword);
     return res.json({ 
       success: true, 
-      message: 'Admin password updated successfully',
-      password: targetPassword 
+      message: 'Admin password updated successfully'
     });
   });
 
@@ -4529,8 +4873,8 @@ async function startServer() {
   });
 
   // User login (Supports User ID, Username, Email, or Mobile Phone)
-  app.post('/api/auth/login', (req, res) => {
-    const { username, password } = req.body;
+  app.post('/api/auth/login', async (req, res) => {
+    const { username, password, twoFactorCode } = req.body || {};
     if (!username || !password) {
       return res.status(400).json({ error: 'User ID / Username / Mobile and password required.' });
     }
@@ -4540,8 +4884,40 @@ async function startServer() {
     const normalizedInputPhone = normalizeSriLankanPhone(input);
 
     // Also support administrator credentials seamlessly through customer login form
-    const adminPass = getAdminPassword();
-    if ((cleanLower === 'admin' || cleanLower === 'administrator' || cleanLower === 'efastqa@gmail.com') && (password === adminPass)) {
+    const adminCfg = getAdminConfig();
+    const adminPass = adminCfg.password;
+    if ((cleanLower === 'admin' || cleanLower === 'administrator' || cleanLower === 'efastqa@gmail.com') && String(password) === adminPass) {
+      if (adminCfg.twoFactorEnabled) {
+        if (!twoFactorCode) {
+          const code = Math.floor(100000 + Math.random() * 900000).toString();
+          otpStore.set('admin_2fa', { code, expiresAt: Date.now() + 10 * 60 * 1000 });
+          const cleanPhone = normalizeSriLankanPhone(adminCfg.twoFactorPhone || '0777000111');
+          const masked = cleanPhone.length >= 7
+            ? cleanPhone.substring(0, 3) + '****' + cleanPhone.substring(cleanPhone.length - 3)
+            : '077****111';
+          if (adminCfg.twoFactorMethod === 'sms') {
+            await sendSmsViaGateway(cleanPhone, `Your HUTA Admin 2FA security code is ${code}. Valid for 10 minutes.`);
+          }
+          return res.json({
+            twoFactorRequired: true,
+            userId: 'admin_portal_session',
+            role: 'admin',
+            method: adminCfg.twoFactorMethod || 'sms',
+            destinationMasked: masked,
+            devOtp: code,
+            expiresInSeconds: 600,
+            message: `Admin 2FA verification code sent to ${masked}`,
+          });
+        }
+        const rec = otpStore.get('admin_2fa');
+        const cleanCode = String(twoFactorCode).trim();
+        if (!rec || rec.code !== cleanCode || rec.expiresAt <= Date.now()) {
+          return res.status(400).json({ error: 'Invalid or expired 2FA code. Please try again.' });
+        }
+        otpStore.delete('admin_2fa');
+      }
+
+      setAdminSessionCookie(req, res);
       return res.json({
         id: 'admin_portal_session',
         username: 'admin',
@@ -5369,6 +5745,7 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
   });
 
   const isAdminHeaderAuthorized = (req: express.Request): boolean => {
+    if (hasValidAdminSessionCookie(req)) return true;
     const roleHeader = String(req.headers['x-admin-role'] || '').trim().toLowerCase();
     const passHeader = String(req.headers['x-admin-password'] || '').trim();
     return roleHeader === 'admin' || (passHeader.length > 0 && passHeader === getAdminPassword());

@@ -111,7 +111,20 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   }
 }
 
-let firestoreCooldownUntil = 0;
+const FS_COOLDOWN_KEY = 'huta_fs_cooldown_until';
+
+function readStoredCooldown(): number {
+  if (typeof sessionStorage === 'undefined') return 0;
+  try {
+    const raw = sessionStorage.getItem(FS_COOLDOWN_KEY);
+    const ts = raw ? Number(raw) : 0;
+    return Number.isFinite(ts) ? ts : 0;
+  } catch {
+    return 0;
+  }
+}
+
+let firestoreCooldownUntil = readStoredCooldown();
 let firestoreOfflineNoticeLogged = false;
 
 export function isFirestoreUnavailableError(err: unknown): boolean {
@@ -135,6 +148,13 @@ export function isFirestoreCooldownActive(): boolean {
 export function recordFirestoreUnavailableError(err: unknown): boolean {
   if (!isFirestoreUnavailableError(err)) return false;
   firestoreCooldownUntil = Date.now() + 10 * 60 * 1000;
+  if (typeof sessionStorage !== 'undefined') {
+    try {
+      sessionStorage.setItem(FS_COOLDOWN_KEY, String(Date.now() + 2 * 60 * 1000));
+    } catch {
+      // ignore
+    }
+  }
   if (!firestoreOfflineNoticeLogged) {
     firestoreOfflineNoticeLogged = true;
     console.info('[Firestore] Cloud sync paused — using backend REST API & local cache.');
@@ -142,13 +162,26 @@ export function recordFirestoreUnavailableError(err: unknown): boolean {
   return true;
 }
 
+let activeConnectionProbe: Promise<void> | null = null;
+
 export async function testConnection() {
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (err) {
-    // Graceful offline, billing-disabled, or quota fallback without noisy console errors
-    recordFirestoreUnavailableError(err);
-  }
+  if (isFirestoreCooldownActive()) return;
+  if (activeConnectionProbe) return activeConnectionProbe;
+  activeConnectionProbe = (async () => {
+    try {
+      await getDocFromServer(doc(db, 'test', 'connection'));
+    } catch (err) {
+      // Graceful offline, billing-disabled, or quota fallback without noisy console errors
+      recordFirestoreUnavailableError(err);
+    } finally {
+      activeConnectionProbe = null;
+    }
+  })();
+  return activeConnectionProbe;
+}
+
+if (typeof window !== 'undefined') {
+  void testConnection();
 }
 
 export async function signInWithGoogle() {

@@ -494,6 +494,9 @@ export default function App() {
 
   // Initial Data & Session Load
   useEffect(() => {
+    // 0. Probe Firestore availability first so paused/offline projects immediately enter cooldown
+    void testConnection();
+
     // 1. Session check
     const user = api.getCurrentUser();
     if (user) setCurrentUser(user);
@@ -551,9 +554,6 @@ export default function App() {
         setDonationLiveStatus(status);
       }
     );
-
-    // 4. Test Firebase Firestore connection
-    testConnection();
 
     return () => {
       window.clearInterval(newsInterval);
