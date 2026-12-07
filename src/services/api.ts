@@ -1402,7 +1402,7 @@ export const api = {
       throw new Error('Admin password is required');
     }
 
-    // 1. Primary Source: Verify against Backend API first (never pre-check stale client defaults)
+    // 1. Primary Source: Verify against Backend API first
     let serverReached = false;
     try {
       const res = await fetch(`${API_BASE}/admin/login`, {
@@ -1429,7 +1429,7 @@ export const api = {
       }
     } catch (err: any) {
       if (serverReached) {
-        throw err instanceof Error ? err : new Error('Invalid admin credentials');
+        throw err instanceof Error ? err : new Error(err?.message || 'Invalid admin credentials');
       }
     }
 
