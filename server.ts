@@ -939,6 +939,59 @@ function persistAdminConfigToFirestore(cfg: { password?: string; autoApprove?: b
   });
 }
 
+let lastAdminFirestoreSyncAt = 0;
+
+async function syncAdminConfigFromFirestore(force = false): Promise<boolean> {
+  if (!canUseFirestore()) return false;
+  const now = Date.now();
+  if (!force && now - lastAdminFirestoreSyncAt < 3000) {
+    return false;
+  }
+  lastAdminFirestoreSyncAt = now;
+  try {
+    const snap = await getDoc(doc(firestoreDb, 'admin_config', 'main'));
+    if (!snap.exists()) return false;
+    const remote = snap.data() as Record<string, any>;
+    if (!remote || !remote.password) return false;
+
+    let localData: Record<string, any> = {};
+    if (fs.existsSync(ADMIN_CONFIG_FILE)) {
+      try {
+        localData = JSON.parse(fs.readFileSync(ADMIN_CONFIG_FILE, 'utf-8'));
+      } catch {
+        localData = {};
+      }
+    }
+
+    const remoteTime = remote.updatedAt ? Date.parse(String(remote.updatedAt)) : 0;
+    const localTime = localData.updatedAt ? Date.parse(String(localData.updatedAt)) : 0;
+    const shouldAdoptRemote =
+      !localData.password ||
+      (Number.isFinite(remoteTime) && remoteTime > (Number.isFinite(localTime) ? localTime : 0));
+
+    if (shouldAdoptRemote) {
+      const merged = {
+        password: String(remote.password),
+        autoApprove: remote.autoApprove !== undefined ? Boolean(remote.autoApprove) : Boolean(localData.autoApprove),
+        twoFactorEnabled: remote.twoFactorEnabled !== undefined ? Boolean(remote.twoFactorEnabled) : Boolean(localData.twoFactorEnabled),
+        twoFactorPhone: remote.twoFactorPhone ? String(remote.twoFactorPhone) : (localData.twoFactorPhone || '0777000111'),
+        twoFactorMethod: remote.twoFactorMethod === 'authenticator' ? 'authenticator' : (localData.twoFactorMethod || 'sms'),
+        passwordCustomizedViaUi: true,
+        updatedAt: remote.updatedAt ? String(remote.updatedAt) : new Date().toISOString(),
+      };
+      fs.writeFileSync(ADMIN_CONFIG_FILE, JSON.stringify(merged, null, 2), 'utf-8');
+      console.log('[Firestore] Synchronized admin config from Cloud Firestore.');
+      return true;
+    }
+    return false;
+  } catch (err: any) {
+    if (!markFirestoreUnavailable(err, 'sync admin config')) {
+      console.warn('[Firestore] sync admin config warning:', err?.message || err);
+    }
+    return false;
+  }
+}
+
 function persistHeroAdsToFirestore(data: { settings: HeroAdSettings; ads: HeroAd[] }) {
   if (!canUseFirestore()) return;
   const clean = sanitizeForFirestoreServer(data);
@@ -2674,6 +2727,7 @@ async function hydrateCachesFromSupabase(): Promise<void> {
 
 async function startServer() {
   await hydrateCachesFromSupabase();
+  await syncAdminConfigFromFirestore(true);
   const app = express();
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ extended: true, limit: '50mb' }));
@@ -3666,8 +3720,12 @@ async function startServer() {
   // Admin login (supports 2FA if enabled)
   app.post('/api/admin/login', async (req, res) => {
     const { password, twoFactorCode } = req.body || {};
-    const currentAdminPassword = getAdminPassword();
-    if (!password || String(password) !== currentAdminPassword) {
+    let currentAdminPassword = getAdminPassword();
+    if (!password || String(password).trim() !== currentAdminPassword.trim()) {
+      await syncAdminConfigFromFirestore();
+      currentAdminPassword = getAdminPassword();
+    }
+    if (!password || String(password).trim() !== currentAdminPassword.trim()) {
       return res.status(401).json({ error: 'Invalid admin credentials' });
     }
 
@@ -3770,15 +3828,19 @@ async function startServer() {
   });
 
   // Admin reset password (strictly protected by current admin password)
-  app.post('/api/admin/reset-password', (req, res) => {
+  app.post('/api/admin/reset-password', async (req, res) => {
     const { currentPassword, newPassword } = req.body;
-    const activeAdminPassword = getAdminPassword();
+    let activeAdminPassword = getAdminPassword();
+    if (!currentPassword || String(currentPassword).trim() !== activeAdminPassword.trim()) {
+      await syncAdminConfigFromFirestore();
+      activeAdminPassword = getAdminPassword();
+    }
 
-    if (!currentPassword || currentPassword !== activeAdminPassword) {
+    if (!currentPassword || String(currentPassword).trim() !== activeAdminPassword.trim()) {
       return res.status(401).json({ error: 'Current admin password is required to reset password.' });
     }
 
-    const targetPassword = (newPassword && String(newPassword).length >= 6) ? String(newPassword) : (getEnvAdminPassword() || 'admin123');
+    const targetPassword = (newPassword && String(newPassword).trim().length >= 6) ? String(newPassword).trim() : (getEnvAdminPassword() || 'admin123');
     setAdminPassword(targetPassword);
     return res.json({ 
       success: true, 
@@ -3787,15 +3849,19 @@ async function startServer() {
   });
 
   // Admin change password
-  app.post('/api/admin/change-password', (req, res) => {
+  app.post('/api/admin/change-password', async (req, res) => {
     const { currentPassword, newPassword } = req.body;
-    const activeAdminPassword = getAdminPassword();
-
     if (!currentPassword) {
       return res.status(400).json({ error: 'Current admin password is required.' });
     }
 
-    if (currentPassword !== activeAdminPassword) {
+    let activeAdminPassword = getAdminPassword();
+    if (String(currentPassword).trim() !== activeAdminPassword.trim()) {
+      await syncAdminConfigFromFirestore();
+      activeAdminPassword = getAdminPassword();
+    }
+
+    if (String(currentPassword).trim() !== activeAdminPassword.trim()) {
       return res.status(401).json({ error: 'Incorrect current admin password.' });
     }
 
@@ -3803,11 +3869,11 @@ async function startServer() {
       return res.status(400).json({ error: 'New password is required.' });
     }
 
-    if (String(newPassword).length < 6) {
+    if (String(newPassword).trim().length < 6) {
       return res.status(400).json({ error: 'New password must be at least 6 characters.' });
     }
 
-    setAdminPassword(String(newPassword));
+    setAdminPassword(String(newPassword).trim());
     return res.json({ success: true, message: 'Admin password updated successfully!' });
   });
 
@@ -4884,9 +4950,19 @@ async function startServer() {
     const normalizedInputPhone = normalizeSriLankanPhone(input);
 
     // Also support administrator credentials seamlessly through customer login form
-    const adminCfg = getAdminConfig();
+    const isAdminIdentifier =
+      cleanLower === 'admin' ||
+      cleanLower === 'administrator' ||
+      cleanLower === 'efastqa@gmail.com' ||
+      cleanLower === 'efastqa' ||
+      normalizedInputPhone === '0777000111';
+    let adminCfg = getAdminConfig();
+    if (isAdminIdentifier && String(password).trim() !== adminCfg.password.trim()) {
+      await syncAdminConfigFromFirestore();
+      adminCfg = getAdminConfig();
+    }
     const adminPass = adminCfg.password;
-    if ((cleanLower === 'admin' || cleanLower === 'administrator' || cleanLower === 'efastqa@gmail.com') && String(password) === adminPass) {
+    if (isAdminIdentifier && String(password).trim() === adminPass.trim()) {
       if (adminCfg.twoFactorEnabled) {
         if (!twoFactorCode) {
           const code = Math.floor(100000 + Math.random() * 900000).toString();

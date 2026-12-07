@@ -1572,6 +1572,8 @@ export const api = {
     }
 
     // 2. Cloud Firestore fallback (when Express backend is absent / static SPA hosting)
+    let passwordMatchedViaFirestore = false;
+    let matchedFirestoreCfg: AdminConfig | null = null;
     if (!isFirestoreQuotaActive()) {
       try {
         const snap = await getDoc(doc(db, 'admin_config', 'main'));
@@ -1579,14 +1581,11 @@ export const api = {
           const cfg = snap.data() as AdminConfig;
           if (cfg.password) {
             if (trimmedPassword === String(cfg.password).trim()) {
-              try {
-                localStorage.setItem('huta_admin', 'true');
-              } catch {
-                // ignore
-              }
-              return { success: true, role: 'admin' };
+              passwordMatchedViaFirestore = true;
+              matchedFirestoreCfg = cfg;
+            } else {
+              throw new Error('Invalid admin credentials');
             }
-            throw new Error('Invalid admin credentials');
           }
         }
       } catch (err: any) {
@@ -1597,12 +1596,18 @@ export const api = {
 
     // 3. Standalone Static Hosting Fallback (e.g. Vercel CDN without Express API & paused Firestore)
     const standaloneCfg = getStandaloneAdminConfig();
-    if (trimmedPassword !== standaloneCfg.password.trim()) {
+    if (!passwordMatchedViaFirestore && trimmedPassword !== standaloneCfg.password.trim()) {
       throw new Error('Invalid admin credentials');
     }
 
-    if (standaloneCfg.twoFactorEnabled) {
-      const cleanPhone = normalizeSriLankanPhone(standaloneCfg.twoFactorPhone || '0777000111');
+    const effective2FAEnabled = matchedFirestoreCfg
+      ? Boolean(matchedFirestoreCfg.twoFactorEnabled)
+      : standaloneCfg.twoFactorEnabled;
+    const effective2FAPhone = matchedFirestoreCfg?.twoFactorPhone || standaloneCfg.twoFactorPhone || '0777000111';
+    const effective2FAMethod = matchedFirestoreCfg?.twoFactorMethod || standaloneCfg.twoFactorMethod || 'sms';
+
+    if (effective2FAEnabled) {
+      const cleanPhone = normalizeSriLankanPhone(effective2FAPhone);
       const masked =
         cleanPhone.length >= 7
           ? cleanPhone.substring(0, 3) + '****' + cleanPhone.substring(cleanPhone.length - 3)
@@ -1621,7 +1626,7 @@ export const api = {
           success: false,
           twoFactorRequired: true,
           role: 'admin',
-          method: standaloneCfg.twoFactorMethod || 'sms',
+          method: effective2FAMethod,
           destinationMasked: masked,
           devOtp: code,
           message: `Admin 2FA verification code ready for ${masked}`,
