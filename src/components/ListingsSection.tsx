@@ -1658,6 +1658,10 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                       <span>{item.images.length}</span>
                     </div>
                   )}
+                  {/* Watermark Badge */}
+                  <div className="absolute bottom-2 right-2 bg-black/60 backdrop-blur-xs text-white/90 text-[10px] font-semibold px-1.5 py-0.5 rounded pointer-events-none select-none z-10">
+                    huta.lk
+                  </div>
                 </div>
 
                 {/* Card Body */}

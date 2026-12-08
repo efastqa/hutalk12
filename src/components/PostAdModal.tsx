@@ -100,6 +100,19 @@ const encodeCanvasWithinBudget = (
     const ctx = canvas.getContext('2d');
     if (!ctx) continue;
     ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+
+    // Watermark "huta.lk" in small letters at bottom-right corner
+    const fontSize = Math.max(11, Math.round(canvas.width * 0.038));
+    ctx.font = `600 ${fontSize}px sans-serif`;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetX = 1;
+    ctx.shadowOffsetY = 1;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('huta.lk', canvas.width - 10, canvas.height - 8);
+
     const dataUrl = canvas.toDataURL('image/jpeg', step.quality);
     if (dataUrl && dataUrl.length > 500) {
       best = dataUrl;

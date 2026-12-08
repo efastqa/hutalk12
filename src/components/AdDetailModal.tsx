@@ -595,6 +595,10 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
           onError={handleSafeImageError}
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
         />
+        {/* Watermark Badge */}
+        <div className="absolute bottom-2 right-2 bg-black/60 backdrop-blur-xs text-white/90 text-[10px] font-semibold px-1.5 py-0.5 rounded pointer-events-none select-none z-10">
+          huta.lk
+        </div>
         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/15 transition-colors" />
         {overlayMoreCount > 0 && (
           <div className="absolute inset-0 bg-black/50 group-hover:bg-black/60 transition-colors flex items-center justify-center">
@@ -877,6 +881,11 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
                       onClick={() => setIsZoomOpen(true)}
                       className="w-full h-full object-cover cursor-pointer"
                     />
+
+                    {/* Watermark Badge */}
+                    <div className="absolute bottom-2 right-2 bg-black/60 backdrop-blur-xs text-white/90 text-[10px] font-semibold px-1.5 py-0.5 rounded pointer-events-none select-none z-10">
+                      huta.lk
+                    </div>
 
                     {gallery.length > 1 && (
                       <>

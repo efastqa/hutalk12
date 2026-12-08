@@ -393,31 +393,6 @@ export const AllCategoriesPage: React.FC<AllCategoriesPageProps> = ({
                   </motion.div>
                 );
               })}
-
-              {onOpenHotNews && !searchQuery.trim() && (
-                <motion.div
-                  whileHover={{ y: -3 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={onOpenHotNews}
-                  className="relative bg-white dark:bg-[#151822] rounded-2xl p-4 border border-rose-200/70 dark:border-rose-500/30 shadow-sm hover:shadow-md cursor-pointer transition-all flex items-center gap-3 group"
-                >
-                  <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-rose-600 to-[#FF5A36] text-white text-[9px] font-black uppercase tracking-wider shadow-xs">
-                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                    <span>Live</span>
-                  </span>
-                  <div className="w-11 h-11 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <Flame className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold text-gray-800 dark:text-gray-100 truncate group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors pr-10">
-                      Hot News
-                    </p>
-                    <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                      Sri Lanka Live
-                    </p>
-                  </div>
-                </motion.div>
-              )}
             </div>
           </section>
         )}
