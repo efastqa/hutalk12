@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Listing } from '../types';
 import { formatLKR } from './ListingsSection';
+import { isImagePixelWatermarked } from '../utils/watermark';
 
 interface CompareModalProps {
   isOpen: boolean;
@@ -200,13 +201,23 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                                 onSelectListing(item);
                                 onClose();
                               }}
-                              className="w-full h-44 overflow-hidden rounded-t-2xl bg-gray-100 cursor-pointer group"
+                              className="relative w-full h-44 overflow-hidden rounded-t-2xl bg-gray-100 cursor-pointer group"
                             >
                               <img
                                 src={item.image || 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=600&q=80'}
                                 alt={item.title}
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                               />
+                              {!isImagePixelWatermarked(item, item.image) && (
+                                <div
+                                  aria-hidden="true"
+                                  className="absolute inset-0 flex items-center justify-center pointer-events-none select-none z-10"
+                                >
+                                  <span className="text-white/40 font-semibold tracking-[0.12em] text-sm sm:text-base [text-shadow:0_1px_3px_rgba(0,0,0,0.28),0_0_1px_rgba(15,23,42,0.3)]">
+                                    huta.lk
+                                  </span>
+                                </div>
+                              )}
                             </div>
                           </div>
 

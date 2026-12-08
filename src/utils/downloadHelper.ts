@@ -1,4 +1,5 @@
 import { Listing } from '../types';
+import { applyWatermarkToImageUrl } from './watermark';
 
 /**
  * Cleanly format prices in LKR
@@ -8,22 +9,55 @@ export function formatLKRForPromo(price: number): string {
   return 'Rs. ' + price.toLocaleString('en-US');
 }
 
+function triggerFileDownload(href: string, filename: string) {
+  const link = document.createElement('a');
+  link.href = href;
+  link.download = filename || 'huta-marketplace-photo.jpg';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
 /**
- * Downloads a remote or local image file directly to the user's device
+ * Downloads a remote or local image file directly to the user's device,
+ * ensuring the centered light "huta.lk" watermark is embedded in the downloaded image.
  */
-export async function downloadImage(url: string, filename: string): Promise<boolean> {
+export async function downloadImage(
+  url: string,
+  filename: string,
+  options?: { skipWatermark?: boolean }
+): Promise<boolean> {
+  const safeName = filename || 'huta-marketplace-photo.jpg';
+
+  if (!options?.skipWatermark) {
+    try {
+      const watermarkedDataUrl = await applyWatermarkToImageUrl(url, 0.9);
+      if (watermarkedDataUrl) {
+        triggerFileDownload(watermarkedDataUrl, safeName);
+        return true;
+      }
+    } catch {
+      // Fall through to fetch + watermark attempt
+    }
+  }
+
   try {
     // Attempt fetch to create a local blob (prevents navigation on modern browsers)
     const response = await fetch(url, { mode: 'cors' });
     if (response.ok) {
       const blob = await response.blob();
       const blobUrl = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = filename || 'huta-marketplace-photo.jpg';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+
+      if (!options?.skipWatermark) {
+        const watermarkedFromBlob = await applyWatermarkToImageUrl(blobUrl, 0.9);
+        if (watermarkedFromBlob) {
+          triggerFileDownload(watermarkedFromBlob, safeName);
+          setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000);
+          return true;
+        }
+      }
+
+      triggerFileDownload(blobUrl, safeName);
       setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000);
       return true;
     }
@@ -37,7 +71,7 @@ export async function downloadImage(url: string, filename: string): Promise<bool
     link.href = url;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.download = filename || 'huta-marketplace-photo.jpg';
+    link.download = safeName;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

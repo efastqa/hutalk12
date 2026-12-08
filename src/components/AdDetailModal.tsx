@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { formatLKR } from './ListingsSection';
 import { downloadImage } from '../utils/downloadHelper';
+import { isImagePixelWatermarked } from '../utils/watermark';
 import { ReviewForm } from './ReviewForm';
 import { ReviewList } from './ReviewList';
 import { ReportModal } from './ReportModal';
@@ -222,7 +223,10 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
       .toLowerCase()
       .replace(/[^a-z0-9]/g, '-')
       .slice(0, 25);
-    await downloadImage(currentPhoto, `${safeTitle}-photo-${activeIdx + 1}.jpg`);
+    const alreadyBaked = isImagePixelWatermarked(listing, currentPhoto);
+    await downloadImage(currentPhoto, `${safeTitle}-photo-${activeIdx + 1}.jpg`, {
+      skipWatermark: alreadyBaked,
+    });
     setIsDownloadingPhoto(false);
   };
 
@@ -595,10 +599,16 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
           onError={handleSafeImageError}
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
         />
-        {/* Watermark Badge */}
-        <div className="absolute bottom-2 right-2 bg-black/60 backdrop-blur-xs text-white/90 text-[10px] font-semibold px-1.5 py-0.5 rounded pointer-events-none select-none z-10">
-          huta.lk
-        </div>
+        {!isImagePixelWatermarked(listing, src) && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 flex items-center justify-center pointer-events-none select-none z-10"
+          >
+            <span className="text-white/40 font-semibold tracking-[0.12em] text-base sm:text-xl [text-shadow:0_1px_3px_rgba(0,0,0,0.28),0_0_1px_rgba(15,23,42,0.3)]">
+              huta.lk
+            </span>
+          </div>
+        )}
         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/15 transition-colors" />
         {overlayMoreCount > 0 && (
           <div className="absolute inset-0 bg-black/50 group-hover:bg-black/60 transition-colors flex items-center justify-center">
@@ -882,10 +892,16 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
                       className="w-full h-full object-cover cursor-pointer"
                     />
 
-                    {/* Watermark Badge */}
-                    <div className="absolute bottom-2 right-2 bg-black/60 backdrop-blur-xs text-white/90 text-[10px] font-semibold px-1.5 py-0.5 rounded pointer-events-none select-none z-10">
-                      huta.lk
-                    </div>
+                    {!isImagePixelWatermarked(listing, currentPhoto) && (
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 flex items-center justify-center pointer-events-none select-none z-10"
+                      >
+                        <span className="text-white/40 font-semibold tracking-[0.12em] text-lg [text-shadow:0_1px_3px_rgba(0,0,0,0.28),0_0_1px_rgba(15,23,42,0.3)]">
+                          huta.lk
+                        </span>
+                      </div>
+                    )}
 
                     {gallery.length > 1 && (
                       <>
@@ -1539,6 +1555,16 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
                 onError={handleSafeImageError}
                 className="max-h-[74vh] max-w-full object-contain rounded-2xl shadow-2xl"
               />
+              {!isImagePixelWatermarked(listing, currentPhoto) && (
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 flex items-center justify-center pointer-events-none select-none z-10"
+                >
+                  <span className="text-white/40 font-semibold tracking-[0.14em] text-2xl sm:text-3xl [text-shadow:0_1px_4px_rgba(0,0,0,0.3),0_0_1px_rgba(15,23,42,0.32)]">
+                    huta.lk
+                  </span>
+                </div>
+              )}
 
               {gallery.length > 1 && (
                 <>

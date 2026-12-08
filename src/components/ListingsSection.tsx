@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Listing } from '../types';
 import { DualToneHeading } from './DualToneHeading';
 import { ActiveFiltersBar } from './ActiveFiltersBar';
+import { isImagePixelWatermarked } from '../utils/watermark';
 
 const InteractiveMapDiscovery = lazy(() =>
   import('./InteractiveMapDiscovery').then((m) => ({ default: m.InteractiveMapDiscovery }))
@@ -1658,10 +1659,16 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                       <span>{item.images.length}</span>
                     </div>
                   )}
-                  {/* Watermark Badge */}
-                  <div className="absolute bottom-2 right-2 bg-black/60 backdrop-blur-xs text-white/90 text-[10px] font-semibold px-1.5 py-0.5 rounded pointer-events-none select-none z-10">
-                    huta.lk
-                  </div>
+                  {!item.videoUrl && !isImagePixelWatermarked(item, item.image) && (
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 flex items-center justify-center pointer-events-none select-none z-10"
+                    >
+                      <span className="text-white/40 font-semibold tracking-[0.12em] text-sm sm:text-base [text-shadow:0_1px_3px_rgba(0,0,0,0.28),0_0_1px_rgba(15,23,42,0.3)]">
+                        huta.lk
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Card Body */}

@@ -37,6 +37,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { api } from '../services/api';
+import { drawHutaWatermark, applyWatermarkToImageUrl } from '../utils/watermark';
 import carsForRentImg from '../assets/images/cars_for_rent_category_1794683403631.jpg';
 import holidayHomesImg from '../assets/images/holiday_homes_category_1794527575851.jpg';
 import catAutoPartsImg from '../assets/images/cat_auto_parts_1794777622668.jpg';
@@ -101,17 +102,8 @@ const encodeCanvasWithinBudget = (
     if (!ctx) continue;
     ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
 
-    // Watermark "huta.lk" in small letters at bottom-right corner
-    const fontSize = Math.max(11, Math.round(canvas.width * 0.038));
-    ctx.font = `600 ${fontSize}px sans-serif`;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
-    ctx.shadowBlur = 4;
-    ctx.shadowOffsetX = 1;
-    ctx.shadowOffsetY = 1;
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'bottom';
-    ctx.fillText('huta.lk', canvas.width - 10, canvas.height - 8);
+    // Light, centered professional "huta.lk" watermark baked into image pixels
+    drawHutaWatermark(ctx, canvas.width, canvas.height);
 
     const dataUrl = canvas.toDataURL('image/jpeg', step.quality);
     if (dataUrl && dataUrl.length > 500) {
@@ -882,7 +874,7 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
     }
   };
 
-  const handleAddUrl = () => {
+  const handleAddUrl = async () => {
     const trimmed = urlInput.trim();
     if (!trimmed) return;
 
@@ -896,8 +888,10 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
       return;
     }
 
-    setImages((prev) => [...prev, trimmed]);
     setUrlInput('');
+    const watermarkedUrl = await applyWatermarkToImageUrl(trimmed, 0.72);
+    const finalAddedUrl = watermarkedUrl || trimmed;
+    setImages((prev) => [...prev, finalAddedUrl].slice(0, MAX_IMAGES));
     onToast('Photo link added!', 'success');
     if (errors.images) {
       setErrors((prev) => ({ ...prev, images: '' }));
@@ -1063,6 +1057,11 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
         description: description.trim(),
         image: primaryImage,
         images: finalImages,
+        watermarked: Boolean(
+          (!editingListing || editingListing.watermarked) &&
+            images.length > 0 &&
+            finalImages.every((img) => img.startsWith('data:image/'))
+        ),
         videoUrl: videoUrl.trim() || undefined,
         userId: editingListing ? editingListing.userId : (currentUser ? currentUser.id : 'guest'),
         pricingType: (isService || category === 'Holiday Homes' || category === 'Cars for Rent' || ((category === 'Vehicles' || category === 'Motorcycles') && vehicleListingType === 'For Hire')) ? pricingType : (isNegotiable ? 'negotiable' as any : 'fixed'),

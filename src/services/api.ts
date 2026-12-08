@@ -922,6 +922,7 @@ export const api = {
     if (data.storageCapacity) rawListing.storageCapacity = data.storageCapacity;
     if (data.jobType) rawListing.jobType = data.jobType;
     if (data.salaryPeriod) rawListing.salaryPeriod = data.salaryPeriod;
+    if (data.watermarked !== undefined) rawListing.watermarked = Boolean(data.watermarked);
 
     if (data.videoUrl) {
       let finalVideoUrl = String(data.videoUrl).trim();

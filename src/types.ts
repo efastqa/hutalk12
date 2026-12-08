@@ -11,6 +11,7 @@ export interface Listing {
   image: string;
   images?: string[];
   imagesCount?: number;
+  watermarked?: boolean;
   description: string;
   status: 'approved' | 'pending' | 'rejected';
   isFeatured: boolean;
