@@ -1193,6 +1193,16 @@ export default function App() {
     const optimisticListing = { ...listing, views: optimisticViews };
     setSelectedListing(optimisticListing);
 
+    // Save to Recently Viewed in localStorage
+    try {
+      const stored = JSON.parse(localStorage.getItem('huta_recently_viewed') || '[]');
+      const filtered = stored.filter((i: Listing) => i.id !== listing.id);
+      const updated = [optimisticListing, ...filtered].slice(0, 16);
+      localStorage.setItem('huta_recently_viewed', JSON.stringify(updated));
+    } catch {
+      // ignore
+    }
+
     setListings((prev) =>
       prev.map((item) => (item.id === listing.id ? { ...item, views: optimisticViews } : item))
     );

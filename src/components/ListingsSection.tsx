@@ -168,6 +168,18 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
 
   const INITIAL_VISIBLE_COUNT = 18;
   const [visibleCount, setVisibleCount] = useState<number>(INITIAL_VISIBLE_COUNT);
+  const [recentlyViewed, setRecentlyViewed] = useState<Listing[]>([]);
+
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('huta_recently_viewed') || '[]');
+      if (Array.isArray(stored)) {
+        setRecentlyViewed(stored);
+      }
+    } catch {
+      // ignore
+    }
+  }, [listings]);
 
   // Reset category filters & pagination when switching main category
   useEffect(() => {
@@ -490,6 +502,67 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
         onResetAll={onResetFilters}
         hasActiveFilters={hasActiveFilters}
       />
+
+      {/* Recently Viewed History Strip */}
+      {recentlyViewed.length > 0 && currentCategory === 'All' && !searchTerm && !selectedDistrict && (
+        <div className="mb-5 p-3.5 sm:p-4 rounded-2xl bg-gray-50/90 dark:bg-[#151822]/90 border border-gray-200/90 dark:border-[#252836]">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-xs sm:text-sm font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
+              <span className="w-6 h-6 rounded-lg bg-orange-100 dark:bg-orange-950/50 text-[#FF5A36] flex items-center justify-center text-xs">
+                🕒
+              </span>
+              <span>Recently viewed</span>
+            </h3>
+            <button
+              type="button"
+              onClick={() => {
+                localStorage.removeItem('huta_recently_viewed');
+                setRecentlyViewed([]);
+              }}
+              className="text-[11px] font-bold text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer"
+            >
+              Clear History
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2.5 overflow-x-auto pb-1 scrollbar-none">
+            {recentlyViewed.map((item) => (
+              <div
+                key={`recent-${item.id}`}
+                onClick={() => onSelectListing(item)}
+                className="group shrink-0 w-36 sm:w-44 bg-white dark:bg-[#1C1F2B] rounded-xl border border-gray-200 dark:border-[#2E3244] overflow-hidden shadow-xs hover:shadow-md hover:border-[#FF5A36] transition-all cursor-pointer flex flex-col"
+              >
+                <div className="relative w-full aspect-[4/3] bg-gray-100 dark:bg-[#101218] overflow-hidden">
+                  <img
+                    src={item.image || '/assets/hero_light_bg.jpg'}
+                    alt={item.title}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    loading="lazy"
+                  />
+                  {!isImagePixelWatermarked(item, item.image) && (
+                    <div aria-hidden="true" className="absolute inset-0 flex items-center justify-center pointer-events-none select-none z-10">
+                      <span className="text-white/40 font-semibold tracking-[0.1em] text-[11px] [text-shadow:0_1px_2px_rgba(0,0,0,0.3)]">
+                        huta.lk
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <div className="p-2 flex flex-col justify-between flex-1">
+                  <h4 className="text-[11px] font-bold text-gray-900 dark:text-white line-clamp-1 group-hover:text-[#FF5A36] transition-colors">
+                    {item.title}
+                  </h4>
+                  <div className="mt-0.5 text-xs font-black text-[#FF5A36]">
+                    {item.price > 0 ? formatLKR(item.price) : 'Free / Quote'}
+                  </div>
+                  <div className="text-[10px] text-gray-400 dark:text-gray-500 truncate mt-0.5">
+                    {item.location}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Streamlined Segmented Category Strip */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-2.5 mb-4 scrollbar-none border-b border-gray-200/80 dark:border-[#2D303E]">
