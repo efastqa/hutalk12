@@ -4,6 +4,7 @@ import {
   MapPin,
   User as UserIcon,
   LayoutGrid,
+  Download,
 } from 'lucide-react';
 import { ViewTab, User } from '../types';
 import { ThemeToggle } from './ThemeToggle';
@@ -320,6 +321,18 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
 
           <ThemeToggle variant="icon" id="nav-theme-toggle-icon" />
+
+          {onOpenAppStore && (
+            <button
+              type="button"
+              onClick={onOpenAppStore}
+              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15 text-gray-800 dark:text-gray-200 text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
+              title="Install HUTA App on Phone & PC"
+            >
+              <Download className="w-3.5 h-3.5 text-[#FF5A36]" />
+              <span>Install App</span>
+            </button>
+          )}
 
           {onOpenPostAd && (
             <button
