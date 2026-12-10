@@ -169,6 +169,26 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
   const INITIAL_VISIBLE_COUNT = 18;
   const [visibleCount, setVisibleCount] = useState<number>(INITIAL_VISIBLE_COUNT);
   const [recentlyViewed, setRecentlyViewed] = useState<Listing[]>([]);
+  const [isSearchSaved, setIsSearchSaved] = useState<boolean>(false);
+
+  const handleSaveSearchToggle = () => {
+    setIsSearchSaved((prev) => {
+      const next = !prev;
+      if (next) {
+        try {
+          const searches = JSON.parse(localStorage.getItem('huta_saved_searches') || '[]');
+          const newSearch = {
+            category: currentCategory,
+            district: selectedDistrict || 'All Sri Lanka',
+            searchTerm: searchTerm || '',
+            date: new Date().toLocaleDateString(),
+          };
+          localStorage.setItem('huta_saved_searches', JSON.stringify([newSearch, ...searches]));
+        } catch {}
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     try {
@@ -1342,6 +1362,20 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          {/* Save Search Alert Button */}
+          <button
+            type="button"
+            onClick={handleSaveSearchToggle}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+              isSearchSaved
+                ? 'bg-[#FF5A36] text-white border-[#FF5A36] shadow-xs'
+                : 'bg-white dark:bg-[#151822] text-gray-700 dark:text-gray-200 border-gray-200 dark:border-white/10 hover:border-[#FF5A36]/50'
+            }`}
+            title="Save this search and get instant alerts for new matching ads"
+          >
+            <span>{isSearchSaved ? '🔔 Search Saved' : '🔔 Save Search'}</span>
+          </button>
+
           {/* View Mode Toggle: Grid vs Map */}
           <div className="flex items-center bg-gray-100 dark:bg-[#181920] p-1 rounded-xl border border-gray-200 dark:border-white/10 text-xs font-semibold">
             <button

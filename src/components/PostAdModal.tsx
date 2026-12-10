@@ -48,7 +48,7 @@ import catEducationImg from '../assets/images/cat_education_1794777624140.jpg';
 import catPetsImg from '../assets/images/cat_pets_1794777624936.jpg';
 import catAntiqueImg from '../assets/images/cat_antique_3d_1796309393529.jpg';
 
-const MAX_IMAGES = 8;
+const MAX_IMAGES = 10;
 const MAX_IMAGE_FILE_MB = 15;
 
 const CATEGORY_DEFAULT_IMAGES: Record<string, string> = {
