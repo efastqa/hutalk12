@@ -34,6 +34,8 @@ import {
   Sun,
   LayoutGrid,
   Truck,
+  Languages,
+  Loader2,
 } from 'lucide-react';
 import { formatLKR } from './ListingsSection';
 import { downloadImage } from '../utils/downloadHelper';
@@ -100,6 +102,14 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
   const [currentRating, setCurrentRating] = useState<number | undefined>(listing?.sellerRating);
   const [currentReviewCount, setCurrentReviewCount] = useState<number | undefined>(listing?.reviewCount);
 
+  // Auto-Translate State (Original / English / Sinhala / Tamil)
+  const [activeLang, setActiveLang] = useState<'orig' | 'en' | 'si' | 'ta'>('orig');
+  const [translations, setTranslations] = useState<
+    Record<string, { title: string; description: string; detectedLanguage?: string }>
+  >({});
+  const [isTranslating, setIsTranslating] = useState(false);
+  const [translateError, setTranslateError] = useState('');
+
   const todayStr = new Date().toISOString().split('T')[0];
   const getFutureDateStr = (daysAhead: number) => {
     const d = new Date();
@@ -133,6 +143,10 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
     setCheckInDate(getFutureDateStr(1));
     setCheckOutDate(getFutureDateStr(3));
     setStayGuests(2);
+    setActiveLang('orig');
+    setTranslations({});
+    setIsTranslating(false);
+    setTranslateError('');
 
     if (
       listing?.id &&
@@ -175,6 +189,49 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
   }, [listing, isZoomOpen, isReportModalOpen, gallery.length, onClose]);
 
   if (!listing) return null;
+
+  const LANG_LABELS: Record<'en' | 'si' | 'ta', string> = {
+    en: 'English',
+    si: 'සිංහල',
+    ta: 'தமிழ்',
+  };
+
+  const handleTranslate = async (target: 'orig' | 'en' | 'si' | 'ta') => {
+    setTranslateError('');
+    if (target === 'orig') {
+      setActiveLang('orig');
+      return;
+    }
+    if (translations[target]) {
+      setActiveLang(target);
+      return;
+    }
+    setIsTranslating(true);
+    try {
+      const result = await api.translateAd({
+        title: listing.title || '',
+        description: listing.description || '',
+        targetLang: target,
+      });
+      setTranslations((prev) => ({
+        ...prev,
+        [target]: {
+          title: result.title || listing.title,
+          description: result.description || listing.description,
+          detectedLanguage: result.detectedLanguage,
+        },
+      }));
+      setActiveLang(target);
+    } catch (err: any) {
+      setTranslateError(err?.message || 'Could not translate this ad right now. Please try again.');
+    } finally {
+      setIsTranslating(false);
+    }
+  };
+
+  const activeTranslation = activeLang !== 'orig' ? translations[activeLang] : undefined;
+  const displayedTitle = activeTranslation?.title || listing.title;
+  const displayedDescription = activeTranslation?.description || listing.description;
 
   const normalizePhone = (raw?: string): string => {
     if (!raw) return '';
@@ -1030,8 +1087,62 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
                 </div>
 
                 <h2 className="text-xl sm:text-2xl font-extrabold text-[#181920] dark:text-white leading-snug tracking-tight">
-                  {listing.title}
+                  {displayedTitle}
                 </h2>
+
+                {/* Auto-Translate Bar (English ↔ සිංහල ↔ தமிழ்) */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-gray-500 dark:text-gray-400 mr-0.5">
+                    {isTranslating ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FF5A36]" />
+                    ) : (
+                      <Languages className="w-3.5 h-3.5 text-[#FF5A36]" />
+                    )}
+                    <span>Translate:</span>
+                  </span>
+                  {([
+                    { code: 'orig', label: 'Original' },
+                    { code: 'en', label: 'English' },
+                    { code: 'si', label: 'සිංහල' },
+                    { code: 'ta', label: 'தமிழ்' },
+                  ] as const).map((opt) => (
+                    <button
+                      key={opt.code}
+                      type="button"
+                      disabled={isTranslating}
+                      onClick={() => handleTranslate(opt.code)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer disabled:opacity-60 border ${
+                        activeLang === opt.code
+                          ? 'bg-[#FF5A36] text-white border-[#FF5A36] shadow-2xs'
+                          : 'bg-gray-50 dark:bg-[#1C202E] text-gray-700 dark:text-gray-300 border-gray-200 dark:border-white/10 hover:border-[#FF5A36]/50'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {activeLang !== 'orig' && activeTranslation && (
+                  <div className="inline-flex items-center gap-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-500/30 px-2.5 py-1 rounded-lg">
+                    <span>
+                      Translated to {LANG_LABELS[activeLang]}
+                      {activeTranslation.detectedLanguage ? ` (from ${activeTranslation.detectedLanguage})` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveLang('orig')}
+                      className="underline font-bold cursor-pointer hover:opacity-80"
+                    >
+                      Show Original
+                    </button>
+                  </div>
+                )}
+
+                {translateError && (
+                  <p className="text-[11px] font-semibold text-red-600 dark:text-red-400">
+                    {translateError}
+                  </p>
+                )}
 
                 {/* Mobile Price Display right under title */}
                 <div className="lg:hidden pt-0.5">{renderPriceHeadline('text-2xl')}</div>
@@ -1301,7 +1412,7 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
                   {isHolidayHome ? 'Property & Stay Details' : 'Description'}
                 </h4>
                 <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-line leading-relaxed">
-                  {listing.description}
+                  {displayedDescription}
                 </p>
               </div>
 

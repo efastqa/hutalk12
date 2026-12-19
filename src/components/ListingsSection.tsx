@@ -4,6 +4,12 @@ import { Listing } from '../types';
 import { DualToneHeading } from './DualToneHeading';
 import { ActiveFiltersBar } from './ActiveFiltersBar';
 import { isImagePixelWatermarked } from '../utils/watermark';
+import {
+  isSearchAlreadySaved,
+  addSavedSearch,
+  removeSavedSearchByCriteria,
+  NOTIFICATIONS_UPDATED_EVENT,
+} from '../services/notifications';
 
 const InteractiveMapDiscovery = lazy(() =>
   import('./InteractiveMapDiscovery').then((m) => ({ default: m.InteractiveMapDiscovery }))
@@ -47,6 +53,8 @@ import {
   PawPrint,
   HeartHandshake,
   Truck,
+  Bell,
+  BellRing,
 } from 'lucide-react';
 
 interface ListingsSectionProps {
@@ -171,23 +179,28 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
   const [recentlyViewed, setRecentlyViewed] = useState<Listing[]>([]);
   const [isSearchSaved, setIsSearchSaved] = useState<boolean>(false);
 
+  useEffect(() => {
+    const syncSavedState = () => {
+      setIsSearchSaved(
+        isSearchAlreadySaved(currentCategory, selectedDistrict || 'All Sri Lanka', searchTerm || '')
+      );
+    };
+    syncSavedState();
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, syncSavedState);
+    return () => window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, syncSavedState);
+  }, [currentCategory, selectedDistrict, searchTerm]);
+
   const handleSaveSearchToggle = () => {
-    setIsSearchSaved((prev) => {
-      const next = !prev;
-      if (next) {
-        try {
-          const searches = JSON.parse(localStorage.getItem('huta_saved_searches') || '[]');
-          const newSearch = {
-            category: currentCategory,
-            district: selectedDistrict || 'All Sri Lanka',
-            searchTerm: searchTerm || '',
-            date: new Date().toLocaleDateString(),
-          };
-          localStorage.setItem('huta_saved_searches', JSON.stringify([newSearch, ...searches]));
-        } catch {}
-      }
-      return next;
-    });
+    const cat = currentCategory || 'All';
+    const dist = selectedDistrict || 'All Sri Lanka';
+    const term = searchTerm || '';
+    if (isSearchAlreadySaved(cat, dist, term)) {
+      removeSavedSearchByCriteria(cat, dist, term);
+      setIsSearchSaved(false);
+    } else {
+      addSavedSearch({ category: cat, district: dist, searchTerm: term });
+      setIsSearchSaved(true);
+    }
   };
 
   useEffect(() => {
@@ -1373,7 +1386,12 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
             }`}
             title="Save this search and get instant alerts for new matching ads"
           >
-            <span>{isSearchSaved ? '🔔 Search Saved' : '🔔 Save Search'}</span>
+            {isSearchSaved ? (
+              <BellRing className="w-3.5 h-3.5" />
+            ) : (
+              <Bell className="w-3.5 h-3.5 text-[#FF5A36]" />
+            )}
+            <span>{isSearchSaved ? 'Search Saved' : 'Save Search'}</span>
           </button>
 
           {/* View Mode Toggle: Grid vs Map */}

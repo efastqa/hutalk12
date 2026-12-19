@@ -5464,6 +5464,249 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
   });
 
   // -------------------------------------------------------------
+  // AI Feature: Snap-to-Post (Photo -> Auto-Fill Ad via Interactions API)
+  // -------------------------------------------------------------
+  const ALLOWED_AD_CATEGORIES = [
+    'Electronics',
+    'Vehicles',
+    'Auto Parts',
+    'Cars for Rent',
+    'Property',
+    'Boardings & Annexes',
+    'Holiday Homes',
+    'Motorcycles',
+    'Agriculture & Farming',
+    'Weddings & Events',
+    'Education & Tuition',
+    'Pets & Animals',
+    'Home & Garden',
+    'Antique',
+    'Fashion',
+    'Services',
+    'Jobs',
+  ] as const;
+
+  const ALLOWED_IMAGE_MIMES = new Set([
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'image/gif',
+  ]);
+
+  app.post('/api/ai/analyze-ad-image', async (req, res) => {
+    const rawDataUrl = typeof req.body?.imageDataUrl === 'string' ? req.body.imageDataUrl.trim() : '';
+    const rawBase64 = typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64.trim() : '';
+    const rawMime = typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim().toLowerCase() : '';
+
+    let mimeType = rawMime;
+    let base64Data = rawBase64;
+
+    if (rawDataUrl) {
+      const match = rawDataUrl.match(/^data:([^;]+);base64,(.+)$/);
+      if (!match) {
+        return res.status(400).json({ error: 'Invalid image data format. Please upload a JPG, PNG, or WebP photo.' });
+      }
+      mimeType = match[1].toLowerCase().trim();
+      base64Data = match[2].trim();
+    }
+
+    if (mimeType === 'image/jpg') {
+      mimeType = 'image/jpeg';
+    }
+
+    if (!base64Data || !ALLOWED_IMAGE_MIMES.has(mimeType)) {
+      return res.status(400).json({ error: 'Please provide a valid JPG, PNG, WebP, or GIF image.' });
+    }
+
+    // Enforce 8MB decoded size ceiling
+    const approxBytes = Math.floor((base64Data.length * 3) / 4);
+    if (approxBytes > 8 * 1024 * 1024) {
+      return res.status(413).json({ error: 'Image is too large for AI analysis (max 8 MB).' });
+    }
+
+    const ai = getGenAI();
+    if (!ai) {
+      return res.status(503).json({
+        error: 'AI service is not configured yet. Please check your Gemini API key in Settings > Secrets.',
+      });
+    }
+
+    try {
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        store: false,
+        system_instruction:
+          'You are a Sri Lankan classifieds marketplace listing assistant for HUTA.lk. Carefully examine the photo and generate accurate, realistic listing details tailored to Sri Lankan buyers and LKR market prices. Only claim details clearly visible in the image; avoid inventing serial numbers, mileage, or hidden defects.',
+        input: [
+          {
+            type: 'image',
+            mime_type: mimeType,
+            data: base64Data,
+          },
+          {
+            type: 'text',
+            text: `Analyze this item photo for a HUTA.lk marketplace listing in Sri Lanka. Choose the single closest category from: ${ALLOWED_AD_CATEGORIES.join(', ')}. Provide a concise attractive title, probable brand/model (empty string if unknown), condition from (Brand New, Used - Like New, Used - Good, Used - Fair, Refurbished), estimated realistic Sri Lankan LKR selling price (plus low and high range), and a clear 2-paragraph marketplace description encouraging serious buyers to inspect and call or WhatsApp.`,
+          },
+        ],
+        generation_config: {
+          thinking_level: 'low',
+        },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              title: { type: 'string', description: 'Concise marketplace ad title (max 80 chars).' },
+              category: {
+                type: 'string',
+                enum: [...ALLOWED_AD_CATEGORIES],
+                description: 'Best matching HUTA.lk category.',
+              },
+              brand: { type: 'string', description: 'Detected brand or make, or empty string if unclear.' },
+              model: { type: 'string', description: 'Detected model name/number, or empty string if unclear.' },
+              condition: {
+                type: 'string',
+                enum: ['Brand New', 'Used - Like New', 'Used - Good', 'Used - Fair', 'Refurbished'],
+                description: 'Visual condition estimate.',
+              },
+              estimatedPriceLKR: { type: 'integer', description: 'Estimated typical Sri Lankan market price in LKR (0 if impossible to estimate).' },
+              priceLowLKR: { type: 'integer', description: 'Lower end of typical Sri Lankan LKR range (0 if unknown).' },
+              priceHighLKR: { type: 'integer', description: 'Upper end of typical Sri Lankan LKR range (0 if unknown).' },
+              description: { type: 'string', description: 'Clear, helpful marketplace description with bullet points.' },
+              highlights: {
+                type: 'array',
+                items: { type: 'string' },
+                description: '3 to 5 short visual highlights detected in the photo.',
+              },
+            },
+            required: ['title', 'category', 'condition', 'estimatedPriceLKR', 'description'],
+          },
+        },
+      });
+
+      const rawJson = interaction.output_text?.trim();
+      if (!rawJson) {
+        return res.status(502).json({ error: 'AI did not return listing details. Please try another clear photo.' });
+      }
+
+      const parsed = JSON.parse(rawJson);
+      const validCategory = ALLOWED_AD_CATEGORIES.includes(parsed.category)
+        ? parsed.category
+        : 'Electronics';
+
+      return res.json({
+        title: String(parsed.title || '').trim().slice(0, 140),
+        category: validCategory,
+        brand: String(parsed.brand || '').trim().slice(0, 80),
+        model: String(parsed.model || '').trim().slice(0, 80),
+        condition: String(parsed.condition || 'Used - Good').trim(),
+        estimatedPriceLKR: Math.max(0, Math.round(Number(parsed.estimatedPriceLKR) || 0)),
+        priceLowLKR: Math.max(0, Math.round(Number(parsed.priceLowLKR) || 0)),
+        priceHighLKR: Math.max(0, Math.round(Number(parsed.priceHighLKR) || 0)),
+        description: String(parsed.description || '').trim().slice(0, 4000),
+        highlights: Array.isArray(parsed.highlights)
+          ? parsed.highlights.slice(0, 6).map((h: unknown) => String(h).trim()).filter(Boolean)
+          : [],
+        source: 'gemini',
+      });
+    } catch (err: any) {
+      console.error('Snap-to-Post AI error:', err);
+      const status = typeof err?.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500;
+      const message =
+        status === 403 || status === 401
+          ? 'Please verify your Gemini API key in Settings > Secrets.'
+          : status === 429
+          ? 'AI quota reached temporarily. Please try again in a moment.'
+          : 'Could not analyze this photo right now. Please try again or fill in the details manually.';
+      return res.status(status).json({ error: message });
+    }
+  });
+
+  // -------------------------------------------------------------
+  // AI Feature: Trilingual Auto-Translate (EN <-> SI <-> TA)
+  // -------------------------------------------------------------
+  const TRANSLATION_LANG_LABELS: Record<string, string> = {
+    en: 'English',
+    si: 'Sinhala (සිංහල)',
+    ta: 'Tamil (தமிழ்)',
+  };
+
+  app.post('/api/ai/translate-ad', async (req, res) => {
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+    const description = typeof req.body?.description === 'string' ? req.body.description.trim() : '';
+    const targetLang = typeof req.body?.targetLang === 'string' ? req.body.targetLang.trim().toLowerCase() : '';
+
+    if (!title && !description) {
+      return res.status(400).json({ error: 'Listing title or description is required.' });
+    }
+    if (title.length > 300 || description.length > 12000) {
+      return res.status(400).json({ error: 'Listing text exceeds maximum translation length.' });
+    }
+    if (!TRANSLATION_LANG_LABELS[targetLang]) {
+      return res.status(400).json({ error: 'Invalid target language. Choose English (en), Sinhala (si), or Tamil (ta).' });
+    }
+
+    const ai = getGenAI();
+    if (!ai) {
+      return res.status(503).json({
+        error: 'Translation service is not configured yet. Please check your Gemini API key in Settings > Secrets.',
+      });
+    }
+
+    const targetLabel = TRANSLATION_LANG_LABELS[targetLang];
+
+    try {
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        store: false,
+        system_instruction:
+          'You are a professional Sri Lankan translator for HUTA.lk classifieds. Translate accurately and naturally into the requested target language while keeping brand names, model numbers, phone numbers, URLs, prices (Rs / LKR), and formatting/bullet points intact. If the text is already in the target language, return it cleanly in natural phrasing.',
+        input: `Translate this classified advertisement into ${targetLabel}:\n\nTITLE:\n${title}\n\nDESCRIPTION:\n${description}`,
+        generation_config: {
+          thinking_level: 'minimal',
+        },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              title: { type: 'string', description: 'Translated ad title.' },
+              description: { type: 'string', description: 'Translated ad description preserving line breaks and bullets.' },
+              detectedLanguage: { type: 'string', description: 'Detected original language name (e.g., English, Sinhala, Tamil, Mixed).' },
+            },
+            required: ['title', 'description'],
+          },
+        },
+      });
+
+      const rawJson = interaction.output_text?.trim();
+      if (!rawJson) {
+        return res.status(502).json({ error: 'Translation did not return text. Please try again.' });
+      }
+
+      const parsed = JSON.parse(rawJson);
+      return res.json({
+        title: String(parsed.title || title).trim(),
+        description: String(parsed.description || description).trim(),
+        detectedLanguage: String(parsed.detectedLanguage || '').trim(),
+        targetLang,
+      });
+    } catch (err: any) {
+      console.error('Auto-translate AI error:', err);
+      const status = typeof err?.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500;
+      const message =
+        status === 403 || status === 401
+          ? 'Please verify your Gemini API key in Settings > Secrets.'
+          : status === 429
+          ? 'Translation quota reached temporarily. Please try again shortly.'
+          : 'Could not translate this listing right now. Please try again.';
+      return res.status(status).json({ error: message });
+    }
+  });
+
+  // -------------------------------------------------------------
   // SMS Gateway Admin & Test Endpoints
   // -------------------------------------------------------------
 

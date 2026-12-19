@@ -2610,6 +2610,61 @@ For quick inquiries, call or send a message via WhatsApp!`;
   },
 
   // -------------------------------------------------------------
+  // Snap-to-Post AI (Photo -> Auto-Fill Ad Details)
+  // -------------------------------------------------------------
+
+  async analyzeAdImage(imageDataUrl: string): Promise<{
+    title: string;
+    category: string;
+    brand: string;
+    model: string;
+    condition: string;
+    estimatedPriceLKR: number;
+    priceLowLKR: number;
+    priceHighLKR: number;
+    description: string;
+    highlights: string[];
+    source: string;
+  }> {
+    const res = await fetch(`${API_BASE}/ai/analyze-ad-image`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageDataUrl }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data?.error || 'Could not analyze photo with AI. Please try again.');
+    }
+    return data;
+  },
+
+  // -------------------------------------------------------------
+  // Trilingual Auto-Translate (EN <-> SI <-> TA)
+  // -------------------------------------------------------------
+
+  async translateAd(params: {
+    title: string;
+    description: string;
+    targetLang: 'en' | 'si' | 'ta';
+  }): Promise<{
+    title: string;
+    description: string;
+    detectedLanguage?: string;
+    targetLang: 'en' | 'si' | 'ta';
+  }> {
+    const res = await fetch(`${API_BASE}/ai/translate-ad`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data?.error || 'Could not translate listing right now. Please try again.');
+    }
+    return data;
+  },
+
+  // -------------------------------------------------------------
   // Events & Community Spotlights (Shared Firestore + Server Sync)
   // -------------------------------------------------------------
 

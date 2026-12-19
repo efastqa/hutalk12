@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { ViewTab, User } from '../types';
 import { ThemeToggle } from './ThemeToggle';
+import { NotificationCenter } from './NotificationCenter';
 
 interface NavbarProps {
   currentTab: ViewTab;
@@ -25,6 +26,7 @@ interface NavbarProps {
   onLocationChange?: (location: string) => void;
   activeCategory?: string;
   myAdsCount?: number;
+  onOpenListingById?: (listingId: string) => void;
 }
 
 const DISTRICTS_POPULAR = [
@@ -54,6 +56,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onLocationChange,
   activeCategory = 'All',
   myAdsCount = 0,
+  onOpenListingById,
 }) => {
   const [isScrolled, setIsScrolled] = useState(false);
   const headerRef = useRef<HTMLElement | null>(null);
@@ -320,6 +323,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           )}
 
+          <NotificationCenter onOpenListingById={onOpenListingById} />
           <ThemeToggle variant="icon" id="nav-theme-toggle-icon" />
 
           {onOpenAppStore && (

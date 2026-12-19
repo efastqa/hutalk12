@@ -35,6 +35,8 @@ import {
   Briefcase,
   Users,
   Truck,
+  Camera,
+  Wand2,
 } from 'lucide-react';
 import { api } from '../services/api';
 import { drawHutaWatermark, applyWatermarkToImageUrl } from '../utils/watermark';
@@ -160,6 +162,69 @@ const compressImage = async (file: File, _maxDim = 720): Promise<string> => {
           }
         };
         img.src = result;
+      };
+      reader.readAsDataURL(file);
+    } catch {
+      resolve('');
+    }
+  });
+};
+
+// Clean, pre-watermark resized JPEG encoder for AI vision analysis
+const readCleanImageForAI = async (file: File, maxDim = 1024, quality = 0.78): Promise<string> => {
+  const drawScaled = (source: ImageBitmap | HTMLImageElement, naturalW: number, naturalH: number) => {
+    let targetW = naturalW || 800;
+    let targetH = naturalH || 600;
+    if (targetW > maxDim || targetH > maxDim) {
+      if (targetW > targetH) {
+        targetH = Math.round((targetH * maxDim) / targetW);
+        targetW = maxDim;
+      } else {
+        targetW = Math.round((targetW * maxDim) / targetH);
+        targetH = maxDim;
+      }
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, targetW);
+    canvas.height = Math.max(1, targetH);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return '';
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', quality);
+  };
+
+  try {
+    if (typeof createImageBitmap === 'function') {
+      const bitmap = await createImageBitmap(file);
+      if (bitmap && bitmap.width > 0 && bitmap.height > 0) {
+        const result = drawScaled(bitmap, bitmap.width, bitmap.height);
+        bitmap.close();
+        if (result) return result;
+      } else if (bitmap) {
+        bitmap.close();
+      }
+    }
+  } catch {
+    // Fallback below
+  }
+
+  return new Promise((resolve) => {
+    try {
+      const reader = new FileReader();
+      reader.onerror = () => resolve('');
+      reader.onload = (e) => {
+        const raw = (e.target?.result as string) || '';
+        if (!raw) return resolve('');
+        const img = new Image();
+        img.onerror = () => resolve(raw);
+        img.onload = () => {
+          try {
+            resolve(drawScaled(img, img.naturalWidth || img.width || 800, img.naturalHeight || img.height || 600) || raw);
+          } catch {
+            resolve(raw);
+          }
+        };
+        img.src = raw;
       };
       reader.readAsDataURL(file);
     } catch {
@@ -619,6 +684,16 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
   const [submittingStep, setSubmittingStep] = useState('');
   const [isGeneratingAI, setIsGeneratingAI] = useState(false);
 
+  // Snap-to-Post AI State
+  const [isAnalyzingImage, setIsAnalyzingImage] = useState(false);
+  const [aiSnapError, setAiSnapError] = useState('');
+  const [aiSnapSummary, setAiSnapSummary] = useState<{
+    fields: string[];
+    priceLowLKR?: number;
+    priceHighLKR?: number;
+    highlights?: string[];
+  } | null>(null);
+
   const [submittedResult, setSubmittedResult] = useState<{
     id: string;
     title: string;
@@ -774,6 +849,9 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
 
       setJobType('Full-time');
       setSalaryPeriod('Monthly');
+      setIsAnalyzingImage(false);
+      setAiSnapError('');
+      setAiSnapSummary(null);
     }
   }, [editingListing, isOpen, initialCategory, initialDistrict, currentUser]);
 
@@ -809,6 +887,157 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
       formatted = `${formatted} / month`;
     }
     return isNegotiable ? `${formatted} • Negotiable` : formatted;
+  };
+
+  // Snap-to-Post AI: Apply structured Gemini result to form fields safely
+  const applyAiAnalysisResult = (result: {
+    title?: string;
+    category?: string;
+    brand?: string;
+    model?: string;
+    condition?: string;
+    estimatedPriceLKR?: number;
+    priceLowLKR?: number;
+    priceHighLKR?: number;
+    description?: string;
+    highlights?: string[];
+  }) => {
+    const filled: string[] = [];
+
+    if (result.title && result.title.trim()) {
+      setTitle(result.title.trim());
+      setErrors((prev) => ({ ...prev, title: '' }));
+      filled.push('Title');
+    }
+
+    if (result.category && CATEGORIES.includes(result.category)) {
+      setCategory(result.category);
+      filled.push('Category');
+      const isVeh =
+        result.category === 'Vehicles' ||
+        result.category === 'Motorcycles' ||
+        result.category === 'Cars for Rent';
+      if (result.condition) {
+        if (isVeh && VEHICLE_CONDITIONS.includes(result.condition)) {
+          setItemCondition(result.condition);
+          filled.push('Condition');
+        } else if (!isVeh && ITEM_CONDITIONS.includes(result.condition)) {
+          setItemCondition(result.condition);
+          filled.push('Condition');
+        }
+      }
+    } else if (result.condition && ITEM_CONDITIONS.includes(result.condition)) {
+      setItemCondition(result.condition);
+      filled.push('Condition');
+    }
+
+    if (result.brand && result.brand.trim()) {
+      setBrand(result.brand.trim());
+      filled.push('Brand');
+    }
+    if (result.model && result.model.trim()) {
+      setModel(result.model.trim());
+      filled.push('Model');
+    }
+
+    if (
+      typeof result.estimatedPriceLKR === 'number' &&
+      result.estimatedPriceLKR > 0 &&
+      !price.trim()
+    ) {
+      setIsFreeOrContact(false);
+      setPrice(Math.round(result.estimatedPriceLKR).toLocaleString('en-US'));
+      setErrors((prev) => ({ ...prev, price: '' }));
+      filled.push('Price');
+    }
+
+    if (result.description && result.description.trim()) {
+      setDescription(result.description.trim());
+      setErrors((prev) => ({ ...prev, description: '' }));
+      filled.push('Description');
+    }
+
+    setAiSnapSummary({
+      fields: filled,
+      priceLowLKR: typeof result.priceLowLKR === 'number' && result.priceLowLKR > 0 ? result.priceLowLKR : undefined,
+      priceHighLKR: typeof result.priceHighLKR === 'number' && result.priceHighLKR > 0 ? result.priceHighLKR : undefined,
+      highlights: Array.isArray(result.highlights) ? result.highlights.filter(Boolean).slice(0, 5) : undefined,
+    });
+
+    if (filled.length > 0) {
+      onToast(`AI filled ${filled.join(', ')}. Review details before posting.`, 'success');
+    } else {
+      onToast('AI analyzed the photo. Please check the fields below.', 'info');
+    }
+  };
+
+  const handleSnapToPostFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setAiSnapError('Please select a valid image file (JPG, PNG, or WebP).');
+      return;
+    }
+    if (file.size > MAX_IMAGE_FILE_MB * 1024 * 1024) {
+      setAiSnapError(`Image is too large. Please choose a photo under ${MAX_IMAGE_FILE_MB} MB.`);
+      return;
+    }
+
+    setIsAnalyzingImage(true);
+    setAiSnapError('');
+    setAiSnapSummary(null);
+
+    try {
+      // Send a clean pre-watermark photo to Gemini for best recognition accuracy
+      const cleanDataUrl = await readCleanImageForAI(file);
+      if (!cleanDataUrl || !cleanDataUrl.startsWith('data:image/')) {
+        throw new Error('Could not read the selected image.');
+      }
+
+      // Also watermark & compress the photo for the listing gallery
+      const compressedPromise = compressImage(file);
+      const analysis = await api.analyzeAdImage(cleanDataUrl);
+      const compressedBase64 = await compressedPromise;
+
+      if (compressedBase64) {
+        setImages((prev) => [compressedBase64, ...prev.filter((u) => u !== compressedBase64)].slice(0, MAX_IMAGES));
+        api.uploadImage(compressedBase64, `snap-${Date.now()}.jpg`).catch(() => {});
+        if (errors.images) {
+          setErrors((prev) => ({ ...prev, images: '' }));
+        }
+      }
+
+      applyAiAnalysisResult(analysis);
+    } catch (err: any) {
+      const msg = err?.message || 'Could not analyze the photo right now. Please try again.';
+      setAiSnapError(msg);
+      onToast(msg, 'error');
+    } finally {
+      setIsAnalyzingImage(false);
+    }
+  };
+
+  const handleAnalyzeExistingCover = async () => {
+    const cover = images[0];
+    if (!cover || !cover.startsWith('data:image/')) {
+      setAiSnapError('Upload a photo from your device first to auto-fill with AI.');
+      return;
+    }
+    setIsAnalyzingImage(true);
+    setAiSnapError('');
+    setAiSnapSummary(null);
+    try {
+      const analysis = await api.analyzeAdImage(cover);
+      applyAiAnalysisResult(analysis);
+    } catch (err: any) {
+      const msg = err?.message || 'Could not analyze photo #1 right now. Please try again.';
+      setAiSnapError(msg);
+      onToast(msg, 'error');
+    } finally {
+      setIsAnalyzingImage(false);
+    }
   };
 
   // Multiple File Upload Handler with instant server-backed static URL storage
@@ -1350,6 +1579,117 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
             )}
 
             <form ref={formRef} noValidate onSubmit={handleSubmit} className="mt-4 space-y-4">
+              {/* Snap-to-Post AI Banner */}
+              {!editingListing && (
+                <div className="rounded-2xl border border-[#FF5A36]/25 bg-gradient-to-r from-[#FF5A36]/8 via-amber-50/70 to-orange-50/80 dark:from-[#FF5A36]/15 dark:via-[#1C202E] dark:to-[#181B26] p-3.5 space-y-2.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-9 h-9 rounded-xl bg-[#FF5A36] text-white flex items-center justify-center shrink-0 shadow-xs">
+                        {isAnalyzingImage ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Wand2 className="w-4 h-4" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <h3 className="text-xs sm:text-[13px] font-extrabold text-gray-900 dark:text-white">
+                            Snap-to-Post AI
+                          </h3>
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#FF5A36]/15 text-[#FF5A36]">
+                            Auto-Fill
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-gray-600 dark:text-gray-300 mt-0.5">
+                          Snap or pick one item photo — AI drafts the title, category, specs, description & LKR price estimate.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <label
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all ${
+                          isAnalyzingImage
+                            ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                            : 'bg-[#FF5A36] hover:bg-[#E04826] text-white shadow-xs cursor-pointer'
+                        }`}
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                        <span>{isAnalyzingImage ? 'Analyzing...' : 'Snap Photo'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          disabled={isAnalyzingImage}
+                          onChange={handleSnapToPostFile}
+                          className="hidden"
+                        />
+                      </label>
+
+                      <label
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-all ${
+                          isAnalyzingImage
+                            ? 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed'
+                            : 'bg-white dark:bg-[#141722] border-gray-200 dark:border-white/10 text-gray-800 dark:text-gray-200 hover:border-[#FF5A36]/50 cursor-pointer'
+                        }`}
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-[#FF5A36]" />
+                        <span>Upload & Fill</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={isAnalyzingImage}
+                          onChange={handleSnapToPostFile}
+                          className="hidden"
+                        />
+                      </label>
+
+                      {images.length > 0 && images[0].startsWith('data:image/') && (
+                        <button
+                          type="button"
+                          disabled={isAnalyzingImage}
+                          onClick={handleAnalyzeExistingCover}
+                          className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-[11px] font-bold bg-amber-100/80 dark:bg-amber-900/30 text-amber-800 dark:text-amber-200 hover:bg-amber-200/80 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <Wand2 className="w-3 h-3" />
+                          <span>Use Photo #1</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {aiSnapError && (
+                    <div className="flex items-start gap-2 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-500/30 px-3 py-2 text-[11px] text-red-700 dark:text-red-300">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>{aiSnapError}</span>
+                    </div>
+                  )}
+
+                  {aiSnapSummary && !aiSnapError && (
+                    <div className="rounded-xl bg-emerald-50/90 dark:bg-emerald-950/35 border border-emerald-200/90 dark:border-emerald-500/30 px-3 py-2 space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-200">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          Auto-filled: {aiSnapSummary.fields.join(', ') || 'Analyzed'}
+                        </span>
+                      </div>
+                      {aiSnapSummary.highlights && aiSnapSummary.highlights.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {aiSnapSummary.highlights.map((item, idx) => (
+                            <span
+                              key={idx}
+                              className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-white/80 dark:bg-white/10 text-emerald-900 dark:text-emerald-100 border border-emerald-200/70 dark:border-emerald-500/20"
+                            >
+                              {item}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Ad Title */}
               <div>
                 <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
@@ -2331,6 +2671,15 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
                       }`}
                     />
                   </div>
+
+                  {aiSnapSummary?.priceLowLKR && aiSnapSummary?.priceHighLKR && (
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-500/30 text-[11px] font-bold text-amber-800 dark:text-amber-200">
+                      <Sparkles className="w-3 h-3 text-[#FF5A36]" />
+                      <span>
+                        AI Market Range: Rs {Math.round(aiSnapSummary.priceLowLKR).toLocaleString('en-US')} – Rs {Math.round(aiSnapSummary.priceHighLKR).toLocaleString('en-US')}
+                      </span>
+                    </div>
+                  )}
 
                   {/* Pricing Options Chips */}
                   {!isService && (

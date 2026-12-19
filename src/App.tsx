@@ -1,7 +1,14 @@
-import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { MotionConfig, AnimatePresence, motion } from 'motion/react';
 import { Listing, User, ViewTab, LifeHubSectionId, EventItem, HeroAd, HeroAdSettings, PromoSlide, PromoSlidesSettings, VideoReelItem, EStore, HotNewsArticle, BuyerRequest, DonationCause } from './types';
 import { api } from './services/api';
+import {
+  getNotificationPrefs,
+  getSavedSearches,
+  listingMatchesSavedSearch,
+  addNotification,
+  sendBrowserPush,
+} from './services/notifications';
 
 // Core Eager Shell & Marketplace Components
 import { Navbar } from './components/Navbar';
@@ -82,6 +89,14 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState<boolean>(false);
   const [listingsViewMode, setListingsViewMode] = useState<'grid' | 'map'>('grid');
+
+  // Notification live-diff refs (prevent firing on initial snapshot)
+  const hasSeenInitialListingsRef = useRef(false);
+  const prevListingStatusRef = useRef<Map<string, string>>(new Map());
+  const currentUserRef = useRef<User | null>(null);
+  useEffect(() => {
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
 
   // Data State
   const [listings, setListings] = useState<Listing[]>([]);
@@ -532,6 +547,62 @@ export default function App() {
 
     // Subscribe to live listings, video stories, promo slides, buyer requests & donation causes updates
     const unsubListings = api.subscribeToListings((liveListings) => {
+      try {
+        if (hasSeenInitialListingsRef.current && Array.isArray(liveListings)) {
+          const prevMap = prevListingStatusRef.current;
+          const prefs = getNotificationPrefs();
+          const savedSearches = prefs.savedSearchAlerts ? getSavedSearches() : [];
+          const guestIds = new Set(api.getGuestListingIds());
+          const user = currentUserRef.current;
+
+          for (const item of liveListings) {
+            if (!item || !item.id) continue;
+            const prevStatus = prevMap.get(item.id);
+            const currentStatus = item.status || 'approved';
+
+            // 1. User's or guest's ad moved from pending -> approved
+            const isOwner =
+              guestIds.has(item.id) ||
+              (user && item.userId && item.userId === user.id);
+
+            if (prefs.adApprovals && isOwner && prevStatus === 'pending' && currentStatus === 'approved') {
+              const title = 'Your ad is now live!';
+              const body = `"${item.title}" has been approved and is visible on HUTA.lk.`;
+              addNotification({ title, body, type: 'approval', listingId: item.id });
+              sendBrowserPush(title, body, { listingId: item.id, tag: `huta-approved-${item.id}` });
+            }
+
+            // 2. Newly approved ad matching any saved search
+            const isNewlyVisible =
+              currentStatus === 'approved' && (prevStatus === undefined || prevStatus === 'pending');
+
+            if (prefs.savedSearchAlerts && savedSearches.length > 0 && isNewlyVisible && !isOwner) {
+              const matched = savedSearches.find((s) => listingMatchesSavedSearch(item, s));
+              if (matched) {
+                const label = matched.searchTerm || matched.category || 'your saved search';
+                const title = `New match for ${label}`;
+                const body = `${item.title} · ${item.location || 'Sri Lanka'}`;
+                addNotification({ title, body, type: 'saved_search', listingId: item.id });
+                sendBrowserPush(title, body, { listingId: item.id, tag: `huta-match-${item.id}` });
+              }
+            }
+          }
+        }
+
+        const nextMap = new Map<string, string>();
+        if (Array.isArray(liveListings)) {
+          for (const item of liveListings) {
+            if (item && item.id) {
+              nextMap.set(item.id, item.status || 'approved');
+            }
+          }
+        }
+        prevListingStatusRef.current = nextMap;
+        hasSeenInitialListingsRef.current = true;
+      } catch {
+        // Keep listings subscription resilient
+      }
+
       setListings(liveListings);
     });
     const unsubReels = api.subscribeToVideoReels((reels) => {
@@ -1588,6 +1659,20 @@ export default function App() {
           }}
           isSocietyActive={currentTab === 'huta_in' && hutaInFocus === 'society'}
           myAdsCount={myAdsCount}
+          onOpenListingById={(listingId) => {
+            const match = listings.find((l) => l.id === listingId);
+            if (match) {
+              handleSelectListing(match);
+            } else {
+              setPendingListingIdFromUrl(listingId);
+              api
+                .getListingById(listingId)
+                .then((found) => {
+                  if (found) handleSelectListing(found);
+                })
+                .catch(() => {});
+            }
+          }}
         />
       )}
 
