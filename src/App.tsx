@@ -28,6 +28,7 @@ import { DistrictCategorySeoBanner } from './components/DistrictCategoryDirector
 import type { PolicyTab } from './components/LegalPoliciesModal';
 import { testConnection } from './firebase';
 import { FestiveSnowfallOverlay } from './components/FestiveSnowfallOverlay';
+import { NewYearTypingBanner } from './components/NewYearTypingBanner';
 import {
   parseSeoRoute,
   buildListingSeoPath,
@@ -1688,6 +1689,12 @@ export default function App() {
         >
         {currentTab === 'marketplace' && (
           <div>
+            {/* Happy New Year 2027 & Snap-to-Post AI Running Typing Banner */}
+            <NewYearTypingBanner
+              onOpenPostAd={handleOpenPostAd}
+              onSelectCategory={(category) => handleSelectCategory(category, undefined, true)}
+            />
+
             {/* Search Header Banner */}
             <HeroSearch
               searchTerm={searchTerm}
