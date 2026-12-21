@@ -2729,7 +2729,14 @@ async function startServer() {
   await hydrateCachesFromSupabase();
   await syncAdminConfigFromFirestore(true);
   const app = express();
-  app.use(express.json({ limit: '50mb' }));
+  app.use(express.json({
+    limit: '50mb',
+    verify: (req: any, _res, buf) => {
+      if (req.originalUrl && req.originalUrl.startsWith('/api/webhooks/whatsapp')) {
+        req.rawBody = buf;
+      }
+    },
+  }));
   app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
   // Static media directories (serving /videos, /uploads with byte-range streaming support)
@@ -3352,7 +3359,18 @@ async function startServer() {
     saveStoredListings(listingsCache);
     persistListingToFirestore(listingsCache[index]);
     broadcastListingsUpdate('status', listingsCache[index]);
-    res.json(listingsCache[index]);
+    const approvedItem = listingsCache[index];
+    if (approvedItem.phone && typeof sendWhatsAppCloudMessage === 'function') {
+      const approveText = `Good news from HUTA.lk! Your ad "${approvedItem.title}" is now approved and live on HUTA.lk.`;
+      sendWhatsAppCloudMessage({
+        to: approvedItem.phone,
+        type: 'text',
+        text: approveText,
+        purpose: 'approval',
+        onlyIfConfigured: true,
+      }).catch(() => {});
+    }
+    res.json(approvedItem);
   });
 
   // PUT /api/listings/:id/verify-customer - Customer Delta & Safety Verification
@@ -5787,6 +5805,580 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
       logId: result.logId,
       phone: cleanPhone,
       timestamp: new Date().toISOString(),
+    });
+  });
+
+  // -------------------------------------------------------------
+  // WhatsApp Business Cloud API (Meta Graph API) & Webhook Routes
+  // -------------------------------------------------------------
+
+  interface ServerWhatsAppDeliveryLog {
+    id: string;
+    metaMessageId?: string;
+    recipient: string;
+    internationalPhone: string;
+    type: 'text' | 'template';
+    templateName?: string;
+    preview: string;
+    purpose: 'test' | 'approval' | 'buyer_inquiry' | 'admin_notice';
+    status: 'sent' | 'delivered' | 'read' | 'failed' | 'unconfigured';
+    details: string;
+    timestamp: string;
+    statusUpdatedAt?: string;
+  }
+
+  interface ServerWhatsAppInboundMessage {
+    id: string;
+    metaMessageId: string;
+    from: string;
+    profileName?: string;
+    type: string;
+    text: string;
+    timestamp: string;
+  }
+
+  const whatsappDeliveryLogs: ServerWhatsAppDeliveryLog[] = [];
+  const whatsappInboundLogs: ServerWhatsAppInboundMessage[] = [];
+  const whatsappInquiryCooldown = new Map<string, number>();
+
+  function getEnvSecretValue(name: string): string {
+    const val = (process.env[name] || '').trim();
+    if (!val || val === 'Secret value') return '';
+    return val;
+  }
+
+  function getWhatsAppConfig() {
+    const accessToken = getEnvSecretValue('WHATSAPP_CLOUD_ACCESS_TOKEN');
+    const phoneNumberId = getEnvSecretValue('WHATSAPP_PHONE_NUMBER_ID');
+    const businessAccountId = getEnvSecretValue('WHATSAPP_BUSINESS_ACCOUNT_ID');
+    const verifyToken = getEnvSecretValue('WHATSAPP_WEBHOOK_VERIFY_TOKEN');
+    const appSecret = getEnvSecretValue('WHATSAPP_APP_SECRET');
+    const rawVersion = getEnvSecretValue('WHATSAPP_GRAPH_API_VERSION') || 'v21.0';
+    const graphApiVersion = /^v\d+\.\d+$/.test(rawVersion) ? rawVersion : 'v21.0';
+    const configured = Boolean(accessToken && phoneNumberId && /^[0-9]+$/.test(phoneNumberId));
+
+    return {
+      accessToken,
+      phoneNumberId,
+      businessAccountId,
+      verifyToken,
+      appSecret,
+      graphApiVersion,
+      configured,
+    };
+  }
+
+  function safeTimingEqual(a: string, b: string): boolean {
+    const bufA = Buffer.from(a);
+    const bufB = Buffer.from(b);
+    if (bufA.length !== bufB.length) return false;
+    return crypto.timingSafeEqual(bufA, bufB);
+  }
+
+  function isSafeSameOriginAdminRequest(req: express.Request): boolean {
+    if (!hasValidAdminSessionCookie(req)) return false;
+    const method = req.method.toUpperCase();
+    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return true;
+    const origin = req.headers.origin;
+    if (!origin) return req.headers['x-requested-with'] === 'XMLHttpRequest';
+    try {
+      const originHost = new URL(origin).host.toLowerCase();
+      const expectedHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().toLowerCase();
+      return Boolean(expectedHost && originHost === expectedHost);
+    } catch {
+      return false;
+    }
+  }
+
+  function normalizeWhatsAppPhone(raw: string): string {
+    const digits = String(raw || '').replace(/[^0-9]/g, '');
+    if (digits.startsWith('94') && digits.length === 11) return digits;
+    if (digits.startsWith('0') && digits.length === 10) return '94' + digits.substring(1);
+    if (digits.length === 9 && digits.startsWith('7')) return '94' + digits;
+    if (digits.length >= 10 && digits.length <= 15) return digits;
+    return toInternationalSriLankanPhone(raw);
+  }
+
+  async function sendWhatsAppCloudMessage(params: {
+    to: string;
+    type: 'text' | 'template';
+    text?: string;
+    templateName?: string;
+    languageCode?: string;
+    templateParameters?: string[];
+    purpose: ServerWhatsAppDeliveryLog['purpose'];
+    onlyIfConfigured?: boolean;
+  }): Promise<{
+    success: boolean;
+    status: ServerWhatsAppDeliveryLog['status'];
+    metaMessageId?: string;
+    details: string;
+    logId: string;
+    httpStatus?: number;
+  }> {
+    const cfg = getWhatsAppConfig();
+    const international = normalizeWhatsAppPhone(params.to);
+    const logId = `wa_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const preview =
+      params.type === 'template'
+        ? `[Template: ${params.templateName || 'hello_world'}]`
+        : String(params.text || '').trim().slice(0, 160);
+
+    if (!international || international.length < 9 || international.length > 15) {
+      return {
+        success: false,
+        status: 'failed',
+        details: 'Invalid recipient phone number.',
+        logId,
+        httpStatus: 400,
+      };
+    }
+
+    if (!cfg.configured) {
+      if (params.onlyIfConfigured) {
+        return {
+          success: false,
+          status: 'unconfigured',
+          details: 'WhatsApp Business Cloud API is not configured.',
+          logId,
+          httpStatus: 503,
+        };
+      }
+      const log: ServerWhatsAppDeliveryLog = {
+        id: logId,
+        recipient: params.to,
+        internationalPhone: international,
+        type: params.type,
+        templateName: params.templateName,
+        preview,
+        purpose: params.purpose,
+        status: 'unconfigured',
+        details: 'Set WHATSAPP_CLOUD_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID in server environment secrets.',
+        timestamp: new Date().toISOString(),
+      };
+      whatsappDeliveryLogs.unshift(log);
+      if (whatsappDeliveryLogs.length > 100) whatsappDeliveryLogs.pop();
+      return {
+        success: false,
+        status: 'unconfigured',
+        details: log.details,
+        logId,
+        httpStatus: 503,
+      };
+    }
+
+    const endpoint = `https://graph.facebook.com/${cfg.graphApiVersion}/${cfg.phoneNumberId}/messages`;
+    const bodyPayload: Record<string, any> = {
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: international,
+      type: params.type,
+    };
+
+    if (params.type === 'template') {
+      const tplName = String(params.templateName || 'hello_world').trim();
+      const lang = String(params.languageCode || 'en_US').trim();
+      if (!/^[a-z0-9_]+$/.test(tplName) || !/^[a-z]{2}(?:_[A-Z]{2})?$/.test(lang)) {
+        return {
+          success: false,
+          status: 'failed',
+          details: 'Invalid template name or language code.',
+          logId,
+          httpStatus: 400,
+        };
+      }
+      bodyPayload.template = {
+        name: tplName,
+        language: { code: lang },
+      };
+      if (Array.isArray(params.templateParameters) && params.templateParameters.length > 0) {
+        bodyPayload.template.components = [
+          {
+            type: 'body',
+            parameters: params.templateParameters.slice(0, 10).map((val) => ({
+              type: 'text',
+              text: String(val || '').trim().slice(0, 200),
+            })),
+          },
+        ];
+      }
+    } else {
+      const safeText = String(params.text || '').trim().slice(0, 2000);
+      if (!safeText) {
+        return {
+          success: false,
+          status: 'failed',
+          details: 'Message text is required.',
+          logId,
+          httpStatus: 400,
+        };
+      }
+      bodyPayload.text = {
+        preview_url: true,
+        body: safeText,
+      };
+    }
+
+    try {
+      const apiRes = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${cfg.accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(bodyPayload),
+      });
+
+      const data: any = await apiRes.json().catch(() => null);
+      if (apiRes.ok && Array.isArray(data?.messages) && data.messages[0]?.id) {
+        const metaMessageId = String(data.messages[0].id);
+        const log: ServerWhatsAppDeliveryLog = {
+          id: logId,
+          metaMessageId,
+          recipient: params.to,
+          internationalPhone: international,
+          type: params.type,
+          templateName: params.templateName,
+          preview,
+          purpose: params.purpose,
+          status: 'sent',
+          details: `Accepted by Meta Cloud API (${cfg.graphApiVersion}). ID: ${metaMessageId}`,
+          timestamp: new Date().toISOString(),
+        };
+        whatsappDeliveryLogs.unshift(log);
+        if (whatsappDeliveryLogs.length > 100) whatsappDeliveryLogs.pop();
+        return { success: true, status: 'sent', metaMessageId, details: log.details, logId };
+      }
+
+      const metaError =
+        data?.error?.error_user_msg ||
+        data?.error?.message ||
+        `Meta Cloud API returned HTTP ${apiRes.status}`;
+      const log: ServerWhatsAppDeliveryLog = {
+        id: logId,
+        recipient: params.to,
+        internationalPhone: international,
+        type: params.type,
+        templateName: params.templateName,
+        preview,
+        purpose: params.purpose,
+        status: 'failed',
+        details: String(metaError).slice(0, 300),
+        timestamp: new Date().toISOString(),
+      };
+      whatsappDeliveryLogs.unshift(log);
+      if (whatsappDeliveryLogs.length > 100) whatsappDeliveryLogs.pop();
+      return {
+        success: false,
+        status: 'failed',
+        details: log.details,
+        logId,
+        httpStatus: apiRes.status >= 400 && apiRes.status < 600 ? apiRes.status : 502,
+      };
+    } catch (err: any) {
+      const details = String(err?.message || 'Network error reaching Meta Graph API').slice(0, 240);
+      const log: ServerWhatsAppDeliveryLog = {
+        id: logId,
+        recipient: params.to,
+        internationalPhone: international,
+        type: params.type,
+        templateName: params.templateName,
+        preview,
+        purpose: params.purpose,
+        status: 'failed',
+        details,
+        timestamp: new Date().toISOString(),
+      };
+      whatsappDeliveryLogs.unshift(log);
+      if (whatsappDeliveryLogs.length > 100) whatsappDeliveryLogs.pop();
+      return { success: false, status: 'failed', details, logId, httpStatus: 502 };
+    }
+  }
+
+  // Meta Webhook Verification Handshake (GET /api/webhooks/whatsapp)
+  app.get('/api/webhooks/whatsapp', (req, res) => {
+    const cfg = getWhatsAppConfig();
+    if (!cfg.verifyToken) {
+      return res.status(503).send('Webhook verify token is not configured.');
+    }
+    const mode = String(req.query['hub.mode'] || '');
+    const token = String(req.query['hub.verify_token'] || '');
+    const challenge = String(req.query['hub.challenge'] || '');
+    if (mode === 'subscribe' && token && safeTimingEqual(token, cfg.verifyToken)) {
+      return res.status(200).type('text/plain').send(challenge);
+    }
+    return res.status(403).send('Forbidden');
+  });
+
+  // Meta Webhook Event Receiver (POST /api/webhooks/whatsapp)
+  app.post('/api/webhooks/whatsapp', (req: any, res) => {
+    const cfg = getWhatsAppConfig();
+    if (!cfg.appSecret) {
+      return res.status(503).json({ error: 'WHATSAPP_APP_SECRET is not configured.' });
+    }
+    const sigHeader = String(req.headers['x-hub-signature-256'] || '');
+    const rawBody: Buffer | undefined = req.rawBody;
+    if (!sigHeader.startsWith('sha256=') || !rawBody) {
+      return res.status(401).json({ error: 'Missing webhook signature.' });
+    }
+    const expectedSig =
+      'sha256=' + crypto.createHmac('sha256', cfg.appSecret).update(rawBody).digest('hex');
+    if (!safeTimingEqual(sigHeader, expectedSig)) {
+      return res.status(401).json({ error: 'Invalid webhook signature.' });
+    }
+
+    const body = req.body;
+    if (body?.object === 'whatsapp_business_account' && Array.isArray(body.entry)) {
+      for (const entry of body.entry) {
+        const changes = Array.isArray(entry?.changes) ? entry.changes : [];
+        for (const change of changes) {
+          const value = change?.value;
+          if (!value) continue;
+
+          // Status updates: sent / delivered / read / failed
+          if (Array.isArray(value.statuses)) {
+            for (const st of value.statuses) {
+              const metaId = String(st?.id || '');
+              const newStatus = String(st?.status || '').toLowerCase();
+              if (!metaId) continue;
+              const found = whatsappDeliveryLogs.find((l) => l.metaMessageId === metaId);
+              if (found && ['sent', 'delivered', 'read', 'failed'].includes(newStatus)) {
+                found.status = newStatus as ServerWhatsAppDeliveryLog['status'];
+                found.statusUpdatedAt = new Date().toISOString();
+                if (newStatus === 'failed' && Array.isArray(st?.errors) && st.errors[0]?.message) {
+                  found.details = String(st.errors[0].message).slice(0, 300);
+                }
+              }
+            }
+          }
+
+          // Inbound customer messages
+          if (Array.isArray(value.messages)) {
+            const contacts = Array.isArray(value.contacts) ? value.contacts : [];
+            for (const msg of value.messages) {
+              const metaMessageId = String(msg?.id || `in_${Date.now()}`);
+              const from = String(msg?.from || 'unknown').slice(0, 30);
+              const contact = contacts.find((c: any) => String(c?.wa_id || '') === from);
+              const msgType = String(msg?.type || 'unknown').slice(0, 30);
+              let text = '';
+              if (msgType === 'text' && msg?.text?.body) {
+                text = String(msg.text.body).slice(0, 500);
+              } else if (msgType === 'button' && msg?.button?.text) {
+                text = String(msg.button.text).slice(0, 200);
+              } else if (msgType === 'interactive') {
+                text = String(
+                  msg?.interactive?.button_reply?.title ||
+                  msg?.interactive?.list_reply?.title ||
+                  '[Interactive reply]'
+                ).slice(0, 200);
+              } else {
+                text = `[${msgType} message]`;
+              }
+
+              whatsappInboundLogs.unshift({
+                id: `wain_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+                metaMessageId,
+                from,
+                profileName: contact?.profile?.name ? String(contact.profile.name).slice(0, 80) : undefined,
+                type: msgType,
+                text,
+                timestamp: msg?.timestamp
+                  ? new Date(Number(msg.timestamp) * 1000).toISOString()
+                  : new Date().toISOString(),
+              });
+              if (whatsappInboundLogs.length > 100) whatsappInboundLogs.pop();
+            }
+          }
+        }
+      }
+    }
+
+    return res.status(200).json({ received: true });
+  });
+
+  // Public rate-limited buyer inquiry ping via WhatsApp Cloud API
+  app.post('/api/whatsapp/send-inquiry', async (req, res) => {
+    const { listingId, buyerName, buyerPhone, message } = req.body || {};
+    if (!listingId || typeof listingId !== 'string') {
+      return res.status(400).json({ error: 'Listing ID is required.' });
+    }
+    const listing = listingsCache.find((l) => l.id === listingId);
+    if (!listing) {
+      return res.status(404).json({ error: 'Listing not found.' });
+    }
+    if (!listing.phone) {
+      return res.status(400).json({ error: 'Seller has no phone number registered.' });
+    }
+
+    const cfg = getWhatsAppConfig();
+    if (!cfg.configured) {
+      return res.status(503).json({
+        configured: false,
+        error: 'WhatsApp Business Cloud API is not configured yet. Please use the direct WhatsApp button to chat with the seller.',
+      });
+    }
+
+    const clientIp = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
+      .split(',')[0]
+      .trim();
+    const cooldownKey = `${clientIp}:${listingId}`;
+    const lastSentAt = whatsappInquiryCooldown.get(cooldownKey) || 0;
+    if (Date.now() - lastSentAt < 60 * 1000) {
+      return res.status(429).json({
+        error: 'You already sent an instant alert for this ad. Please wait a minute before sending again.',
+      });
+    }
+
+    const safeBuyerName = String(buyerName || 'A HUTA.lk buyer').trim().slice(0, 60);
+    const safeBuyerPhone = String(buyerPhone || '').trim().slice(0, 24);
+    const safeNote = String(message || 'Is this still available?').trim().slice(0, 300);
+
+    const bodyLines = [
+      `New HUTA.lk Buyer Inquiry`,
+      `Ad: ${listing.title}`,
+      `From: ${safeBuyerName}${safeBuyerPhone ? ` (${safeBuyerPhone})` : ''}`,
+      `Message: ${safeNote}`,
+    ];
+
+    const result = await sendWhatsAppCloudMessage({
+      to: listing.phone,
+      type: 'text',
+      text: bodyLines.join('\n'),
+      purpose: 'buyer_inquiry',
+    });
+
+    if (!result.success) {
+      return res.status(result.httpStatus || 502).json({
+        success: false,
+        error: result.details,
+      });
+    }
+
+    whatsappInquiryCooldown.set(cooldownKey, Date.now());
+    listing.whatsappClicks = (Number(listing.whatsappClicks) || 0) + 1;
+    saveStoredListings(listingsCache);
+    persistListingToFirestore(listing);
+
+    return res.json({
+      success: true,
+      metaMessageId: result.metaMessageId,
+      logId: result.logId,
+      details: result.details,
+    });
+  });
+
+  // Admin: WhatsApp Cloud API Status & Logs (Admin session required)
+  app.get('/api/admin/whatsapp/status', (req, res) => {
+    if (!isSafeSameOriginAdminRequest(req)) {
+      return res.status(401).json({ error: 'Admin sign-in required.' });
+    }
+    const cfg = getWhatsAppConfig();
+    const maskedPhoneId =
+      cfg.phoneNumberId.length > 4
+        ? `••••${cfg.phoneNumberId.slice(-4)}`
+        : cfg.phoneNumberId
+        ? '••••'
+        : null;
+
+    res.json({
+      configured: cfg.configured,
+      graphApiVersion: cfg.graphApiVersion,
+      phoneNumberIdMasked: maskedPhoneId,
+      businessAccountIdSet: Boolean(cfg.businessAccountId),
+      webhookVerifyTokenSet: Boolean(cfg.verifyToken),
+      appSecretSet: Boolean(cfg.appSecret),
+      webhookPath: '/api/webhooks/whatsapp',
+      stats: {
+        total: whatsappDeliveryLogs.length,
+        sent: whatsappDeliveryLogs.filter((l) => l.status === 'sent').length,
+        delivered: whatsappDeliveryLogs.filter((l) => l.status === 'delivered').length,
+        read: whatsappDeliveryLogs.filter((l) => l.status === 'read').length,
+        failed: whatsappDeliveryLogs.filter((l) => l.status === 'failed').length,
+        inbound: whatsappInboundLogs.length,
+      },
+      recentLogs: whatsappDeliveryLogs.slice(0, 50),
+      inboundMessages: whatsappInboundLogs.slice(0, 50),
+    });
+  });
+
+  // Admin: Send WhatsApp Cloud API Test Message (Admin session required)
+  app.post('/api/admin/whatsapp/test', async (req, res) => {
+    if (!isSafeSameOriginAdminRequest(req)) {
+      return res.status(401).json({ error: 'Admin sign-in required.' });
+    }
+    const { phone, type, message, templateName, languageCode } = req.body || {};
+    if (!phone || typeof phone !== 'string') {
+      return res.status(400).json({ error: 'Recipient phone number is required.' });
+    }
+
+    const msgType: 'text' | 'template' = type === 'template' ? 'template' : 'text';
+    const result = await sendWhatsAppCloudMessage({
+      to: phone,
+      type: msgType,
+      text:
+        msgType === 'text'
+          ? String(message || '').trim() ||
+            `HUTA.lk WhatsApp Business Cloud API test message. Connected at ${new Date().toLocaleTimeString('en-LK')}.`
+          : undefined,
+      templateName: msgType === 'template' ? String(templateName || 'hello_world').trim() : undefined,
+      languageCode: msgType === 'template' ? String(languageCode || 'en_US').trim() : undefined,
+      purpose: 'test',
+    });
+
+    if (!result.success) {
+      return res.status(result.httpStatus || 502).json({
+        success: false,
+        status: result.status,
+        error: result.details,
+        logId: result.logId,
+      });
+    }
+
+    return res.json({
+      success: true,
+      status: result.status,
+      metaMessageId: result.metaMessageId,
+      details: result.details,
+      logId: result.logId,
+    });
+  });
+
+  // Admin: Send Seller Notice for a Specific Listing (Admin session required)
+  app.post('/api/admin/whatsapp/notify-seller', async (req, res) => {
+    if (!isSafeSameOriginAdminRequest(req)) {
+      return res.status(401).json({ error: 'Admin sign-in required.' });
+    }
+    const { listingId, message } = req.body || {};
+    if (!listingId || typeof listingId !== 'string') {
+      return res.status(400).json({ error: 'Listing ID is required.' });
+    }
+    const listing = listingsCache.find((l) => l.id === listingId);
+    if (!listing || !listing.phone) {
+      return res.status(404).json({ error: 'Listing or seller phone not found.' });
+    }
+    const safeMessage =
+      String(message || '').trim().slice(0, 1000) ||
+      `Update from HUTA.lk regarding your ad "${listing.title}". Status: ${listing.status || 'approved'}.`;
+
+    const result = await sendWhatsAppCloudMessage({
+      to: listing.phone,
+      type: 'text',
+      text: safeMessage,
+      purpose: 'admin_notice',
+    });
+
+    if (!result.success) {
+      return res.status(result.httpStatus || 502).json({
+        success: false,
+        error: result.details,
+        logId: result.logId,
+      });
+    }
+    return res.json({
+      success: true,
+      metaMessageId: result.metaMessageId,
+      details: result.details,
+      logId: result.logId,
     });
   });
 

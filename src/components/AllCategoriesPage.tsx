@@ -287,8 +287,8 @@ export const AllCategoriesPage: React.FC<AllCategoriesPageProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
 
   // Calculate live item counts per category
-  const categoryCounts = listings.reduce((acc, item) => {
-    if (item.status === 'approved') {
+  const categoryCounts = (Array.isArray(listings) ? listings : []).reduce((acc, item) => {
+    if (item && item.status === 'approved' && item.category) {
       acc[item.category] = (acc[item.category] || 0) + 1;
     }
     return acc;

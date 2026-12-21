@@ -36,6 +36,7 @@ import {
   Truck,
   Languages,
   Loader2,
+  Send,
 } from 'lucide-react';
 import { formatLKR } from './ListingsSection';
 import { downloadImage } from '../utils/downloadHelper';
@@ -110,6 +111,14 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
   const [isTranslating, setIsTranslating] = useState(false);
   const [translateError, setTranslateError] = useState('');
 
+  // WhatsApp Business Cloud API Instant Seller Inquiry Alert
+  const [isCloudAlertOpen, setIsCloudAlertOpen] = useState(false);
+  const [inquiryBuyerName, setInquiryBuyerName] = useState('');
+  const [inquiryBuyerPhone, setInquiryBuyerPhone] = useState('');
+  const [inquiryNote, setInquiryNote] = useState('Hi, is this still available?');
+  const [isSendingCloudAlert, setIsSendingCloudAlert] = useState(false);
+  const [cloudAlertFeedback, setCloudAlertFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
   const todayStr = new Date().toISOString().split('T')[0];
   const getFutureDateStr = (daysAhead: number) => {
     const d = new Date();
@@ -147,6 +156,9 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
     setTranslations({});
     setIsTranslating(false);
     setTranslateError('');
+    setIsCloudAlertOpen(false);
+    setCloudAlertFeedback(null);
+    setInquiryNote('Hi, is this still available?');
 
     if (
       listing?.id &&
@@ -232,6 +244,29 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
   const activeTranslation = activeLang !== 'orig' ? translations[activeLang] : undefined;
   const displayedTitle = activeTranslation?.title || listing.title;
   const displayedDescription = activeTranslation?.description || listing.description;
+
+  const handleSendCloudInquiry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSendingCloudAlert(true);
+    setCloudAlertFeedback(null);
+    try {
+      await api.sendWhatsAppInquiry({
+        listingId: listing.id,
+        buyerName: inquiryBuyerName.trim() || currentUser?.fullname || currentUser?.username || 'A HUTA.lk buyer',
+        buyerPhone: inquiryBuyerPhone.trim() || currentUser?.phone || undefined,
+        message: inquiryNote.trim() || 'Is this still available?',
+      });
+      setCloudAlertFeedback({ ok: true, text: 'Instant WhatsApp alert sent to seller!' });
+      onRecordAction?.('whatsapp');
+    } catch (err: any) {
+      setCloudAlertFeedback({
+        ok: false,
+        text: err?.message || 'Could not send instant alert. Use the direct WhatsApp button above.',
+      });
+    } finally {
+      setIsSendingCloudAlert(false);
+    }
+  };
 
   const normalizePhone = (raw?: string): string => {
     if (!raw) return '';
@@ -618,6 +653,76 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
             </span>
           </button>
         )}
+
+        {/* Optional WhatsApp Business Cloud API Instant Seller Alert */}
+        <div className="pt-0.5">
+          <button
+            type="button"
+            onClick={() => {
+              setIsCloudAlertOpen((prev) => !prev);
+              setCloudAlertFeedback(null);
+            }}
+            className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100/70 text-[11px] font-bold transition-colors cursor-pointer"
+          >
+            <Send className="w-3 h-3" />
+            <span>{isCloudAlertOpen ? 'Hide Instant Alert' : 'Send Instant WhatsApp Alert'}</span>
+          </button>
+
+          {isCloudAlertOpen && (
+            <form
+              onSubmit={handleSendCloudInquiry}
+              className="mt-2 p-3 rounded-xl border border-emerald-200/80 dark:border-emerald-500/25 bg-white dark:bg-[#181B26] space-y-2"
+            >
+              <input
+                type="text"
+                value={inquiryBuyerName}
+                onChange={(e) => setInquiryBuyerName(e.target.value)}
+                placeholder="Your name (optional)"
+                maxLength={60}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-[#11131C] text-xs outline-none focus:border-emerald-500"
+              />
+              <input
+                type="tel"
+                value={inquiryBuyerPhone}
+                onChange={(e) => setInquiryBuyerPhone(e.target.value)}
+                placeholder="Your phone / WhatsApp (optional)"
+                maxLength={24}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-[#11131C] text-xs outline-none focus:border-emerald-500"
+              />
+              <textarea
+                rows={2}
+                value={inquiryNote}
+                onChange={(e) => setInquiryNote(e.target.value)}
+                maxLength={300}
+                placeholder="Write a quick message for the seller..."
+                className="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-[#11131C] text-xs outline-none focus:border-emerald-500 resize-none"
+              />
+              <button
+                type="submit"
+                disabled={isSendingCloudAlert}
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-[#25D366] hover:bg-[#1DA851] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                {isSendingCloudAlert ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Send className="w-3.5 h-3.5" />
+                )}
+                <span>{isSendingCloudAlert ? 'Sending...' : 'Notify Seller via Cloud API'}</span>
+              </button>
+              {cloudAlertFeedback && (
+                <p
+                  className={`text-[11px] font-semibold ${
+                    cloudAlertFeedback.ok
+                      ? 'text-emerald-700 dark:text-emerald-300'
+                      : 'text-red-600 dark:text-red-400'
+                  }`}
+                >
+                  {cloudAlertFeedback.text}
+                </p>
+              )}
+            </form>
+          )}
+        </div>
 
         {onToggleCompare && (
           <button

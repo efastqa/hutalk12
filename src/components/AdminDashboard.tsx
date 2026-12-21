@@ -35,6 +35,7 @@ import {
   ShieldAlert,
   EyeOff,
   MessageSquare,
+  MessageCircle,
   Globe,
   Smartphone,
   RefreshCw,
@@ -56,6 +57,7 @@ import { AdminHeroAdsManager } from './AdminHeroAdsManager';
 import { AdminReachAnalytics } from './AdminReachAnalytics';
 import { AdminReportsManager } from './AdminReportsManager';
 import { AdminSmsGateway } from './AdminSmsGateway';
+import { AdminWhatsAppCloud } from './AdminWhatsAppCloud';
 import { AdminCustomDomain } from './AdminCustomDomain';
 import { AdminReelsManager } from './AdminReelsManager';
 import { AdminDataBackup } from './AdminDataBackup';
@@ -199,7 +201,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onReorderPromoSlides,
   initialFilterTab,
 }) => {
-  type AdminTab = 'all' | 'pending' | 'featured' | 'services' | 'spotlight' | 'hero_ads' | 'promo_slides' | 'reels' | 'estores' | 'travel_bookings' | 'society' | 'reach_analytics' | 'reports' | 'sms_gateway' | 'custom_domain' | 'data_backup';
+  type AdminTab = 'all' | 'pending' | 'featured' | 'services' | 'spotlight' | 'hero_ads' | 'promo_slides' | 'reels' | 'estores' | 'travel_bookings' | 'society' | 'reach_analytics' | 'reports' | 'sms_gateway' | 'whatsapp_cloud' | 'custom_domain' | 'data_backup';
   const [filterTab, setFilterTab] = useState<AdminTab>(
     (initialFilterTab as AdminTab) || 'all'
   );
@@ -1729,6 +1731,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <span>SMS Gateway & OTP</span>
             </button>
             <button
+              id="admin-filter-whatsapp-cloud-tab"
+              type="button"
+              onClick={() => setFilterTab('whatsapp_cloud')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                filterTab === 'whatsapp_cloud'
+                  ? 'bg-[#25D366] text-white shadow-sm'
+                  : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/60'
+              }`}
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span>WhatsApp Cloud API</span>
+            </button>
+            <button
               id="admin-filter-custom-domain-tab"
               type="button"
               onClick={() => setFilterTab('custom_domain')}
@@ -1809,7 +1824,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
           )}
 
-          {filterTab !== 'hero_ads' && filterTab !== 'promo_slides' && filterTab !== 'reels' && filterTab !== 'sms_gateway' && filterTab !== 'custom_domain' && filterTab !== 'data_backup' && filterTab !== 'estores' && filterTab !== 'travel_bookings' && filterTab !== 'society' && (
+          {filterTab !== 'hero_ads' && filterTab !== 'promo_slides' && filterTab !== 'reels' && filterTab !== 'sms_gateway' && filterTab !== 'whatsapp_cloud' && filterTab !== 'custom_domain' && filterTab !== 'data_backup' && filterTab !== 'estores' && filterTab !== 'travel_bookings' && filterTab !== 'society' && (
             <div className="flex items-center gap-2 w-full sm:w-auto">
               <div className="relative flex-1 sm:w-64">
                 <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-2.5" />
@@ -1909,6 +1924,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ) : filterTab === 'sms_gateway' ? (
           <div className="p-4 sm:p-6">
             <AdminSmsGateway onToast={onToast} />
+          </div>
+        ) : filterTab === 'whatsapp_cloud' ? (
+          <div className="p-4 sm:p-6">
+            <AdminWhatsAppCloud onToast={onToast} />
           </div>
         ) : filterTab === 'custom_domain' ? (
           <div className="p-4 sm:p-6">

@@ -11,7 +11,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { db, OperationType, handleFirestoreError, isFirestoreCooldownActive, recordFirestoreUnavailableError } from '../firebase';
-import { Listing, User, EventItem, HeroAd, HeroAdSettings, PromoSlide, PromoSlidesSettings, HotNewsResponse, ListingReview, ListingReport, SmsGatewayStatus, CustomDomainStatus, AdminConfig, TwoFactorChallenge, VideoReelItem, EStore, EStoreProduct, BuyerRequest, BuyerRequestOffer, BuyerRequestStatus, BuyerRequestUrgency, DonationCause, DonationCategory, DonationUrgency, DonationStatus, DonationPledge, DonationPledgeType, TravelBooking, TravelPackageCategory, TravelPackageConfig, TravelVehicleTier, TravelBookingStatus, TravelPricingConfig, TravelVendor, TravelVendorReviewStatus, TravelVendorSpecialty, SocietyHelpCategory, SocietyHelpUrgency, SocietyHelpStatus, SocietyReviewStatus, SocietyProofType, SocietyProofDocument, SocietyHelpOffer, SocietyHelpRequest, CommunityAlert, SriLankaDailyRatesPayload } from '../types';
+import { Listing, User, EventItem, HeroAd, HeroAdSettings, PromoSlide, PromoSlidesSettings, HotNewsResponse, ListingReview, ListingReport, SmsGatewayStatus, WhatsAppCloudStatus, CustomDomainStatus, AdminConfig, TwoFactorChallenge, VideoReelItem, EStore, EStoreProduct, BuyerRequest, BuyerRequestOffer, BuyerRequestStatus, BuyerRequestUrgency, DonationCause, DonationCategory, DonationUrgency, DonationStatus, DonationPledge, DonationPledgeType, TravelBooking, TravelPackageCategory, TravelPackageConfig, TravelVehicleTier, TravelBookingStatus, TravelPricingConfig, TravelVendor, TravelVendorReviewStatus, TravelVendorSpecialty, SocietyHelpCategory, SocietyHelpUrgency, SocietyHelpStatus, SocietyReviewStatus, SocietyProofType, SocietyProofDocument, SocietyHelpOffer, SocietyHelpRequest, CommunityAlert, SriLankaDailyRatesPayload } from '../types';
 import { DEFAULT_TRAVEL_CONFIG } from '../utils/travelPricing';
 
 const API_BASE = '/api';
@@ -3692,6 +3692,100 @@ For quick inquiries, call or send a message via WhatsApp!`;
       logId: `sim_${Date.now()}`,
       phone,
     };
+  },
+
+  // -------------------------------------------------------------
+  // WhatsApp Business Cloud API (Meta Graph API)
+  // -------------------------------------------------------------
+
+  async getWhatsAppStatus(): Promise<WhatsAppCloudStatus> {
+    const res = await fetch(`${API_BASE}/admin/whatsapp/status`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || 'Failed to load WhatsApp Business Cloud API status');
+    }
+    return data as WhatsAppCloudStatus;
+  },
+
+  async testWhatsAppCloud(payload: {
+    phone: string;
+    type: 'text' | 'template';
+    message?: string;
+    templateName?: string;
+    languageCode?: string;
+  }): Promise<{
+    success: boolean;
+    status: string;
+    metaMessageId?: string;
+    details: string;
+    logId: string;
+  }> {
+    const res = await fetch(`${API_BASE}/admin/whatsapp/test`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || 'WhatsApp Cloud API test dispatch failed');
+    }
+    return data;
+  },
+
+  async sendWhatsAppSellerNotification(payload: {
+    listingId: string;
+    message?: string;
+  }): Promise<{
+    success: boolean;
+    metaMessageId?: string;
+    details: string;
+    logId: string;
+  }> {
+    const res = await fetch(`${API_BASE}/admin/whatsapp/notify-seller`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || 'Could not send seller WhatsApp notification');
+    }
+    return data;
+  },
+
+  async sendWhatsAppInquiry(payload: {
+    listingId: string;
+    buyerName?: string;
+    buyerPhone?: string;
+    message?: string;
+  }): Promise<{
+    success: boolean;
+    metaMessageId?: string;
+    logId: string;
+    details: string;
+  }> {
+    const res = await fetch(`${API_BASE}/whatsapp/send-inquiry`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || 'Could not send instant WhatsApp alert');
+    }
+    return data;
   },
 
   // -------------------------------------------------------------

@@ -335,6 +335,51 @@ export interface SmsGatewayStatus {
   recentLogs: SmsDeliveryLog[];
 }
 
+export interface WhatsAppDeliveryLog {
+  id: string;
+  metaMessageId?: string;
+  recipient: string;
+  internationalPhone: string;
+  type: 'text' | 'template';
+  templateName?: string;
+  preview: string;
+  purpose: 'test' | 'approval' | 'buyer_inquiry' | 'admin_notice';
+  status: 'sent' | 'delivered' | 'read' | 'failed' | 'unconfigured';
+  details: string;
+  timestamp: string;
+  statusUpdatedAt?: string;
+}
+
+export interface WhatsAppInboundMessage {
+  id: string;
+  metaMessageId: string;
+  from: string;
+  profileName?: string;
+  type: string;
+  text: string;
+  timestamp: string;
+}
+
+export interface WhatsAppCloudStatus {
+  configured: boolean;
+  graphApiVersion: string;
+  phoneNumberIdMasked: string | null;
+  businessAccountIdSet: boolean;
+  webhookVerifyTokenSet: boolean;
+  appSecretSet: boolean;
+  webhookPath: string;
+  stats: {
+    total: number;
+    sent: number;
+    delivered: number;
+    read: number;
+    failed: number;
+    inbound: number;
+  };
+  recentLogs: WhatsAppDeliveryLog[];
+  inboundMessages: WhatsAppInboundMessage[];
+}
+
 export interface CustomDomainStatus {
   domain: string;
   status: 'connected' | 'pointing_other' | 'not_configured';
