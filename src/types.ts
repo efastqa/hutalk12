@@ -451,6 +451,7 @@ export interface EStore {
   ownerId?: string;
   products: EStoreProduct[];
   createdAt: string;
+  isApproved?: boolean;
 }
 
 export type CourierSpeed = 'standard' | 'express' | 'pickup';

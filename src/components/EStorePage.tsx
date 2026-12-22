@@ -835,6 +835,11 @@ export const EStorePage: React.FC<EStorePageProps> = ({
   // Filtered and Sorted stores
   const filteredStores = useMemo(() => {
     const result = stores.filter((store) => {
+      const isOwner = currentUser?.id && store.ownerId && currentUser.id === store.ownerId;
+      const isGuestOwner = !store.ownerId && guestOwnedEStoreIds.includes(store.id);
+      const isVisible = store.isApproved !== false || hasAdminPrivileges || isOwner || isGuestOwner;
+      if (!isVisible) return false;
+
       if (selectedCategory !== 'All' && store.category !== selectedCategory) {
         return false;
       }
@@ -1110,7 +1115,7 @@ export const EStorePage: React.FC<EStorePageProps> = ({
         }
       }
       setSelectedStore(newStore);
-      onToast(`E-Store "${newStore.storeName}" registered successfully! 🎉`, 'success');
+      onToast(`E-Store "${newStore.storeName}" registered successfully! Awaiting admin review and approval. ⏳`, 'success');
 
       // Reset form
       setRegForm({
@@ -1451,6 +1456,16 @@ export const EStorePage: React.FC<EStorePageProps> = ({
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                onClick={() => setIsRegisterModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-black text-xs shadow-md transition-all cursor-pointer"
+                title="Register New E-Store"
+              >
+                <PlusCircle className="w-4 h-4" />
+                <span>Register New E-Store</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setIsSmartCartOpen(true)}
                 className="relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs border border-white/15 active:scale-95 transition-all cursor-pointer"
                 title="Open Smart Shopping Cart"
@@ -1479,6 +1494,15 @@ export const EStorePage: React.FC<EStorePageProps> = ({
               </button>
 
               <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setIsRegisterModalOpen(true)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
+                >
+                  <PlusCircle className="w-3.5 h-3.5" />
+                  <span>Register Store</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => setIsSmartCartOpen(true)}
@@ -2133,6 +2157,11 @@ export const EStorePage: React.FC<EStorePageProps> = ({
                                   className="w-4 h-4 text-emerald-500 shrink-0"
                                   title="Verified Sri Lankan Online Merchant"
                                 />
+                              )}
+                              {store.isApproved === false && (
+                                <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-black border border-amber-500/30 shrink-0">
+                                  ⏳ Pending Review
+                                </span>
                               )}
                             </div>
                             <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5 font-medium">

@@ -4308,6 +4308,7 @@ For quick inquiries, call or send a message via WhatsApp!`;
       ownerId: data.ownerId || '',
       products: Array.isArray(data.products) ? data.products : [],
       createdAt: new Date().toISOString(),
+      isApproved: data.isApproved !== undefined ? Boolean(data.isApproved) : false,
     };
 
     const budgetedStore = (await fitEStoreWithinFirestoreBudget(

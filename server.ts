@@ -302,6 +302,7 @@ interface EStore {
   ownerId?: string;
   products: EStoreProduct[];
   createdAt: string;
+  isApproved?: boolean;
 }
 
 interface VideoReelItem {
@@ -1951,7 +1952,12 @@ function getStoredEStores(): EStore[] {
     if (fs.existsSync(ESTORES_FILE)) {
       const data = fs.readFileSync(ESTORES_FILE, 'utf-8');
       const parsed = JSON.parse(data);
-      if (Array.isArray(parsed)) return parsed;
+      if (Array.isArray(parsed)) {
+        return parsed.map((s: any) => ({
+          ...s,
+          isApproved: s.isApproved !== undefined ? Boolean(s.isApproved) : true,
+        }));
+      }
     }
   } catch (err) {
     console.error('Error reading estores file', err);
@@ -6591,6 +6597,7 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
       ownerId: data.ownerId || '',
       products: Array.isArray(data.products) ? data.products : [],
       createdAt: data.createdAt || new Date().toISOString(),
+      isApproved: data.isApproved !== undefined ? Boolean(data.isApproved) : false,
     };
 
     const existingIdx = eStoresCache.findIndex((s) => s.id === id);

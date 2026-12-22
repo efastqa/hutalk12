@@ -247,6 +247,7 @@ export const AdminEStoresManager: React.FC<AdminEStoresManagerProps> = ({
         deliveryInfo: formState.deliveryInfo.trim(),
         description: formState.description.trim(),
         isVerifiedMerchant: formState.isVerifiedMerchant,
+        isApproved: true,
         products: [],
       });
 
@@ -273,6 +274,24 @@ export const AdminEStoresManager: React.FC<AdminEStoresManagerProps> = ({
       );
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to toggle verification';
+      onToast(msg, 'error');
+    }
+  };
+
+  // Toggle Store Approval Status
+  const handleToggleApprove = async (store: EStore) => {
+    try {
+      const nextApproved = !store.isApproved;
+      const updated = await api.updateEStore(store.id, { isApproved: nextApproved });
+      onStoresChange(stores.map((s) => (s.id === store.id ? updated : s)));
+      onToast(
+        nextApproved
+          ? `Store "${store.storeName}" approved and published to E-Store marketplace! 🎉`
+          : `Store "${store.storeName}" set to pending review`,
+        'success'
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to update store approval status';
       onToast(msg, 'error');
     }
   };
@@ -518,6 +537,17 @@ export const AdminEStoresManager: React.FC<AdminEStoresManagerProps> = ({
                     <h4 className="font-extrabold text-sm text-gray-900 truncate">
                       {store.storeName}
                     </h4>
+                    {store.isApproved ? (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black flex items-center gap-1 shrink-0">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                        Approved
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-black flex items-center gap-1 shrink-0">
+                        <AlertTriangle className="w-3 h-3 text-amber-600" />
+                        Pending Approval
+                      </span>
+                    )}
                     {store.isVerifiedMerchant && (
                       <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-black flex items-center gap-1 shrink-0">
                         <BadgeCheck className="w-3 h-3 text-blue-600" />
@@ -577,6 +607,19 @@ export const AdminEStoresManager: React.FC<AdminEStoresManagerProps> = ({
                 >
                   <Package className="w-3.5 h-3.5" />
                   <span>Products ({store.products?.length || 0})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleToggleApprove(store)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer border ${
+                    store.isApproved
+                      ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                      : 'bg-emerald-600 text-white border-emerald-700 hover:bg-emerald-700 shadow-sm'
+                  }`}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>{store.isApproved ? 'Unapprove' : 'Approve Store'}</span>
                 </button>
 
                 <button
