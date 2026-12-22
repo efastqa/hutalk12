@@ -279,62 +279,6 @@ export const HeroAdBanner: React.FC<HeroAdBannerProps> = ({
                 align="center"
                 id="hero-dual-tone-heading"
               />
-              {/* Clean Typographic Quick Links Row */}
-              <div
-                className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 pt-1 text-xs font-semibold text-gray-700 dark:text-gray-300"
-                role="navigation"
-                aria-label="HUTA.LK Ecosystem Quick Shortcuts"
-              >
-                {[
-                  {
-                    id: 'marketplace',
-                    label: 'Marketplace Deals',
-                    onClick: () => {
-                      if (onSelectCategory) onSelectCategory('All');
-                      const el = document.getElementById('marketplace-listings');
-                      if (el) el.scrollIntoView({ behavior: 'smooth' });
-                    },
-                  },
-                  {
-                    id: 'estores',
-                    label: 'Online E-Stores',
-                    onClick: () => onOpenEStore?.(),
-                  },
-                  {
-                    id: 'visit',
-                    label: 'Visit Sri Lanka',
-                    onClick: () => onOpenHutaIn?.('travel'),
-                  },
-                  {
-                    id: 'society',
-                    label: 'Society Help Hub',
-                    onClick: () => onOpenHutaIn?.('society'),
-                  },
-                  {
-                    id: 'donate',
-                    label: 'Donate',
-                    onClick: () => onOpenDonate?.(),
-                  },
-                  {
-                    id: 'news',
-                    label: 'Hot News',
-                    onClick: () => onOpenHotNews?.(),
-                  },
-                ].map((item, idx, arr) => (
-                  <React.Fragment key={item.id}>
-                    <button
-                      type="button"
-                      onClick={item.onClick}
-                      className="hover:text-[#FF5A36] dark:hover:text-[#FF7A59] transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      {item.label}
-                    </button>
-                    {idx < arr.length - 1 && (
-                      <span aria-hidden="true" className="text-gray-400 dark:text-gray-600 select-none">·</span>
-                    )}
-                  </React.Fragment>
-                ))}
-              </div>
             </motion.div>
           ) : (
             /* CUSTOM ADMIN ANIMATED AD SLIDE */
