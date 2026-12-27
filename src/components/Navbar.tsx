@@ -9,6 +9,7 @@ import {
 import { ViewTab, User } from '../types';
 import { ThemeToggle } from './ThemeToggle';
 import { NotificationCenter } from './NotificationCenter';
+import { motion } from 'motion/react';
 
 interface NavbarProps {
   currentTab: ViewTab;
@@ -156,8 +157,24 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <polygon points="66,16 88,26 74,28" fill="#FFFFFF" />
               </svg>
             </div>
-            <span className="text-lg sm:text-xl font-extrabold tracking-tight text-gray-900 dark:text-white whitespace-nowrap">
-              HUTA<span className="text-[#FF5A36]">.lk</span>
+            <span className="text-lg sm:text-xl font-extrabold tracking-tight text-gray-900 dark:text-white whitespace-nowrap flex items-center">
+              <span>HUTA</span>
+              <span className="text-[#FF5A36] flex items-center">
+                <motion.span
+                  animate={{ y: [0, -7, 0] }}
+                  transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
+                  className="inline-block"
+                >
+                  .
+                </motion.span>
+                <motion.span
+                  animate={{ y: [0, -3, 0], opacity: [0.7, 1, 0.7] }}
+                  transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
+                  className="inline-block"
+                >
+                  lk
+                </motion.span>
+              </span>
             </span>
           </button>
 

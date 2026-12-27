@@ -5510,6 +5510,94 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
     'Jobs',
   ] as const;
 
+  const ALLOWED_SERVICE_TRADES = [
+    'AC Repair & Servicing',
+    'Automotive Services & Breakdown',
+    'Cleaning Services (Home & Office)',
+    'Furniture Moving & Transport',
+    'Plumbing & Sanitary Works',
+    'Electrician & Electrical Wiring',
+    'Pest Control & Extermination',
+    'Maintenance Services & Handyman',
+    'Events, DJ & Photography',
+    'Education, Tuition & Coaching',
+    'Fashion, Tailoring & Styling',
+    'Beauty, Bridal & Salon Services',
+    'Catering, Bakers & Food Services',
+    'Health & Wellness',
+    'Legal, Financial & Consultancy',
+    'Pet Care & Veterinary Services',
+    'Painting & Waterproofing',
+    'Carpentry & Masonry',
+    'IT, Laptop & Phone Repair',
+    'Appliance Repair (Washing Machine, Fridge, TV)',
+    'Solar Power & CCTV Installation',
+    'Landscaping & Gardening',
+    'Courier, Delivery & Logistics',
+    'Travel, Tours & Airport Transfers',
+    'Home & Land Services (Plans, Surveying & Deeds)',
+    'Gemstones & Jewelry (Testing, Valuation & Lapidary)',
+    'Other Professional Services',
+  ] as const;
+
+  const ALLOWED_ELECTRONICS_SUBCATEGORIES = [
+    'Mobile Phones & Smartphones',
+    'Laptops & MacBooks',
+    'Desktop Computers & PCs',
+    'TVs & Home Entertainment',
+    'Cameras & Optics',
+    'Audio & Headphones',
+    'Tablets & iPads',
+    'Smartwatches & Wearables',
+    'Gaming & Consoles',
+    'Computer & Phone Accessories',
+  ] as const;
+
+  const ALLOWED_VEHICLE_TYPES = [
+    'Car',
+    'SUV / Jeep',
+    'Van',
+    'Motorcycle',
+    'Scooter',
+    'Three-Wheeler',
+    'Lorry / Truck',
+    'Bus',
+    'Antique',
+    'Other',
+  ] as const;
+
+  const ALLOWED_VEHICLE_LISTING_TYPES = ['For Sale', 'For Hire'] as const;
+  const ALLOWED_FUEL_TYPES = ['Petrol', 'Diesel', 'Hybrid', 'Electric'] as const;
+  const ALLOWED_TRANSMISSIONS = ['Automatic', 'Manual', 'Tiptronic'] as const;
+  const ALLOWED_VEHICLE_CONDITIONS = ['Antique', 'Brand New', 'Registered', 'Unregistered'] as const;
+  const ALLOWED_ITEM_CONDITIONS = [
+    'Brand New',
+    'Used - Like New',
+    'Used - Good',
+    'Used - Fair',
+    'Refurbished',
+  ] as const;
+  const ALLOWED_ALL_CONDITIONS = [...ALLOWED_ITEM_CONDITIONS, ...ALLOWED_VEHICLE_CONDITIONS.filter((c) => c !== 'Brand New')] as const;
+
+  const ALLOWED_PROPERTY_TYPES = [
+    'House for Sale',
+    'House for Rent',
+    'Land / Perches',
+    'Apartment for Sale',
+    'Apartment for Rent',
+    'Commercial Property',
+    'Room / Annex for Rent',
+    'Villa / Holiday Home',
+  ] as const;
+
+  const ALLOWED_JOB_TYPES = [
+    'Full-time',
+    'Part-time',
+    'Contract / Freelance',
+    'Remote / Work From Home',
+    'Internship',
+  ] as const;
+
   const ALLOWED_IMAGE_MIMES = new Set([
     'image/jpeg',
     'image/png',
@@ -5560,7 +5648,7 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
         model: 'gemini-helium',
         store: false,
         system_instruction:
-          'You are a Sri Lankan classifieds marketplace listing assistant for HUTA.lk. Carefully examine the photo and generate accurate, realistic listing details tailored to Sri Lankan buyers and LKR market prices. Only claim details clearly visible in the image; avoid inventing serial numbers, mileage, or hidden defects.',
+          'You are a Sri Lankan classifieds marketplace listing assistant for HUTA.lk. Carefully examine the photo (it may be a physical product, vehicle, property, holiday stay, job flyer, or service poster/work photo) and generate accurate, realistic listing details tailored to Sri Lankan buyers and LKR market prices. Only claim details clearly visible in the image; avoid inventing serial numbers, mileage, registration status, or hidden defects.',
         input: [
           {
             type: 'image',
@@ -5569,7 +5657,17 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
           },
           {
             type: 'text',
-            text: `Analyze this item photo for a HUTA.lk marketplace listing in Sri Lanka. Choose the single closest category from: ${ALLOWED_AD_CATEGORIES.join(', ')}. Provide a concise attractive title, probable brand/model (empty string if unknown), condition from (Brand New, Used - Like New, Used - Good, Used - Fair, Refurbished), estimated realistic Sri Lankan LKR selling price (plus low and high range), and a clear 2-paragraph marketplace description encouraging serious buyers to inspect and call or WhatsApp.`,
+            text: `Analyze this photo for a HUTA.lk marketplace listing in Sri Lanka.
+1. Choose the single closest category from: ${ALLOWED_AD_CATEGORIES.join(', ')}.
+2. Provide a concise attractive title, probable brand/model (empty string if unknown or not applicable).
+3. Condition: for Vehicles/Motorcycles/Cars for Rent choose from (${ALLOWED_VEHICLE_CONDITIONS.join(', ')}) ONLY if clearly evident (otherwise leave empty string ""); for physical items choose from (${ALLOWED_ITEM_CONDITIONS.join(', ')}).
+4. Fill ONLY the matching category-specific fields (leave all non-applicable fields as empty string ""):
+   - If category is "Services": set serviceTrade from (${ALLOWED_SERVICE_TRADES.join(' | ')}).
+   - If category is "Electronics": set electronicsSubcategory from (${ALLOWED_ELECTRONICS_SUBCATEGORIES.join(' | ')}).
+   - If category is "Vehicles", "Motorcycles", or "Cars for Rent": set vehicleType from (${ALLOWED_VEHICLE_TYPES.join(' | ')}), vehicleListingType from (For Sale | For Hire), and set fuelType (${ALLOWED_FUEL_TYPES.join(' | ')}) / transmission (${ALLOWED_TRANSMISSIONS.join(' | ')}) only if visually clear or well-known for that exact model.
+   - If category is "Property", "Boardings & Annexes", or "Holiday Homes": set propertyType from (${ALLOWED_PROPERTY_TYPES.join(' | ')}).
+   - If category is "Jobs": set jobType from (${ALLOWED_JOB_TYPES.join(' | ')}).
+5. Estimate realistic Sri Lankan LKR price (plus low and high range; 0 if unknown/quote-based) and write a clear 2-paragraph marketplace description encouraging serious inquiries via call or WhatsApp.`,
           },
         ],
         generation_config: {
@@ -5591,8 +5689,48 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
               model: { type: 'string', description: 'Detected model name/number, or empty string if unclear.' },
               condition: {
                 type: 'string',
-                enum: ['Brand New', 'Used - Like New', 'Used - Good', 'Used - Fair', 'Refurbished'],
-                description: 'Visual condition estimate.',
+                enum: ['', ...ALLOWED_ALL_CONDITIONS],
+                description: 'Visual condition estimate, or empty string if not applicable/unclear.',
+              },
+              serviceTrade: {
+                type: 'string',
+                enum: ['', ...ALLOWED_SERVICE_TRADES],
+                description: 'Best matching service trade when category is Services; otherwise empty string.',
+              },
+              electronicsSubcategory: {
+                type: 'string',
+                enum: ['', ...ALLOWED_ELECTRONICS_SUBCATEGORIES],
+                description: 'Best matching electronics subcategory when category is Electronics; otherwise empty string.',
+              },
+              vehicleType: {
+                type: 'string',
+                enum: ['', ...ALLOWED_VEHICLE_TYPES],
+                description: 'Body type when category is Vehicles, Motorcycles, or Cars for Rent; otherwise empty string.',
+              },
+              vehicleListingType: {
+                type: 'string',
+                enum: ['', ...ALLOWED_VEHICLE_LISTING_TYPES],
+                description: 'For Sale or For Hire for vehicle categories; otherwise empty string.',
+              },
+              fuelType: {
+                type: 'string',
+                enum: ['', ...ALLOWED_FUEL_TYPES],
+                description: 'Fuel type for vehicle categories if clear; otherwise empty string.',
+              },
+              transmission: {
+                type: 'string',
+                enum: ['', ...ALLOWED_TRANSMISSIONS],
+                description: 'Transmission for vehicle categories if clear; otherwise empty string.',
+              },
+              propertyType: {
+                type: 'string',
+                enum: ['', ...ALLOWED_PROPERTY_TYPES],
+                description: 'Property type when category is Property, Boardings & Annexes, or Holiday Homes; otherwise empty string.',
+              },
+              jobType: {
+                type: 'string',
+                enum: ['', ...ALLOWED_JOB_TYPES],
+                description: 'Job type when category is Jobs; otherwise empty string.',
               },
               estimatedPriceLKR: { type: 'integer', description: 'Estimated typical Sri Lankan market price in LKR (0 if impossible to estimate).' },
               priceLowLKR: { type: 'integer', description: 'Lower end of typical Sri Lankan LKR range (0 if unknown).' },
@@ -5604,7 +5742,7 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
                 description: '3 to 5 short visual highlights detected in the photo.',
               },
             },
-            required: ['title', 'category', 'condition', 'estimatedPriceLKR', 'description'],
+            required: ['title', 'category', 'estimatedPriceLKR', 'description'],
           },
         },
       });
@@ -5615,16 +5753,66 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
       }
 
       const parsed = JSON.parse(rawJson);
-      const validCategory = ALLOWED_AD_CATEGORIES.includes(parsed.category)
-        ? parsed.category
-        : 'Electronics';
+      const pickAllowed = <T extends readonly string[]>(val: unknown, allowed: T): string => {
+        const s = String(val || '').trim();
+        return allowed.includes(s) ? s : '';
+      };
+
+      const validCategory = pickAllowed(parsed.category, ALLOWED_AD_CATEGORIES) || 'Electronics';
+      const isVehicleCategory =
+        validCategory === 'Vehicles' ||
+        validCategory === 'Motorcycles' ||
+        validCategory === 'Cars for Rent';
+      const isPropertyCategory =
+        validCategory === 'Property' ||
+        validCategory === 'Boardings & Annexes' ||
+        validCategory === 'Holiday Homes';
+
+      const validCondition = isVehicleCategory
+        ? pickAllowed(parsed.condition, ALLOWED_VEHICLE_CONDITIONS)
+        : pickAllowed(parsed.condition, ALLOWED_ITEM_CONDITIONS) || 'Used - Good';
+
+      const serviceTrade = validCategory === 'Services'
+        ? pickAllowed(parsed.serviceTrade, ALLOWED_SERVICE_TRADES)
+        : '';
+      const electronicsSubcategory = validCategory === 'Electronics'
+        ? pickAllowed(parsed.electronicsSubcategory, ALLOWED_ELECTRONICS_SUBCATEGORIES)
+        : '';
+      const vehicleType = isVehicleCategory
+        ? pickAllowed(parsed.vehicleType, ALLOWED_VEHICLE_TYPES)
+        : '';
+      const vehicleListingType = isVehicleCategory
+        ? (validCategory === 'Cars for Rent'
+            ? 'For Hire'
+            : pickAllowed(parsed.vehicleListingType, ALLOWED_VEHICLE_LISTING_TYPES))
+        : '';
+      const fuelType = isVehicleCategory
+        ? pickAllowed(parsed.fuelType, ALLOWED_FUEL_TYPES)
+        : '';
+      const transmission = isVehicleCategory
+        ? pickAllowed(parsed.transmission, ALLOWED_TRANSMISSIONS)
+        : '';
+      const propertyType = isPropertyCategory
+        ? pickAllowed(parsed.propertyType, ALLOWED_PROPERTY_TYPES)
+        : '';
+      const jobType = validCategory === 'Jobs'
+        ? pickAllowed(parsed.jobType, ALLOWED_JOB_TYPES)
+        : '';
 
       return res.json({
         title: String(parsed.title || '').trim().slice(0, 140),
         category: validCategory,
         brand: String(parsed.brand || '').trim().slice(0, 80),
         model: String(parsed.model || '').trim().slice(0, 80),
-        condition: String(parsed.condition || 'Used - Good').trim(),
+        condition: validCondition,
+        serviceTrade,
+        electronicsSubcategory,
+        vehicleType,
+        vehicleListingType,
+        fuelType,
+        transmission,
+        propertyType,
+        jobType,
         estimatedPriceLKR: Math.max(0, Math.round(Number(parsed.estimatedPriceLKR) || 0)),
         priceLowLKR: Math.max(0, Math.round(Number(parsed.priceLowLKR) || 0)),
         priceHighLKR: Math.max(0, Math.round(Number(parsed.priceHighLKR) || 0)),

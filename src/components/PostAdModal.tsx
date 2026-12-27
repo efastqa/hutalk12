@@ -282,6 +282,8 @@ const SERVICE_TRADES = [
   'Events, DJ & Photography',
   'Education, Tuition & Coaching',
   'Fashion, Tailoring & Styling',
+  'Beauty, Bridal & Salon Services',
+  'Catering, Bakers & Food Services',
   'Health & Wellness',
   'Legal, Financial & Consultancy',
   'Pet Care & Veterinary Services',
@@ -292,6 +294,7 @@ const SERVICE_TRADES = [
   'Solar Power & CCTV Installation',
   'Landscaping & Gardening',
   'Courier, Delivery & Logistics',
+  'Travel, Tours & Airport Transfers',
   'Home & Land Services (Plans, Surveying & Deeds)',
   'Gemstones & Jewelry (Testing, Valuation & Lapidary)',
   'Other Professional Services',
@@ -896,6 +899,14 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
     brand?: string;
     model?: string;
     condition?: string;
+    serviceTrade?: string;
+    electronicsSubcategory?: string;
+    vehicleType?: string;
+    vehicleListingType?: string;
+    fuelType?: string;
+    transmission?: string;
+    propertyType?: string;
+    jobType?: string;
     estimatedPriceLKR?: number;
     priceLowLKR?: number;
     priceHighLKR?: number;
@@ -910,25 +921,88 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
       filled.push('Title');
     }
 
+    const activeCategory =
+      result.category && CATEGORIES.includes(result.category)
+        ? result.category
+        : category;
+
     if (result.category && CATEGORIES.includes(result.category)) {
       setCategory(result.category);
       filled.push('Category');
-      const isVeh =
-        result.category === 'Vehicles' ||
-        result.category === 'Motorcycles' ||
-        result.category === 'Cars for Rent';
-      if (result.condition) {
-        if (isVeh && VEHICLE_CONDITIONS.includes(result.condition)) {
-          setItemCondition(result.condition);
-          filled.push('Condition');
-        } else if (!isVeh && ITEM_CONDITIONS.includes(result.condition)) {
-          setItemCondition(result.condition);
-          filled.push('Condition');
-        }
+    }
+
+    const isVeh =
+      activeCategory === 'Vehicles' ||
+      activeCategory === 'Motorcycles' ||
+      activeCategory === 'Cars for Rent';
+    const isProp =
+      activeCategory === 'Property' ||
+      activeCategory === 'Boardings & Annexes' ||
+      activeCategory === 'Holiday Homes';
+
+    if (result.condition) {
+      if (isVeh && result.condition !== 'Any' && VEHICLE_CONDITIONS.includes(result.condition)) {
+        setItemCondition(result.condition);
+        filled.push('Condition');
+      } else if (!isVeh && ITEM_CONDITIONS.includes(result.condition)) {
+        setItemCondition(result.condition);
+        filled.push('Condition');
       }
-    } else if (result.condition && ITEM_CONDITIONS.includes(result.condition)) {
-      setItemCondition(result.condition);
-      filled.push('Condition');
+    }
+
+    if (activeCategory === 'Services') {
+      if (result.serviceTrade && SERVICE_TRADES.includes(result.serviceTrade)) {
+        setServiceTrade(result.serviceTrade);
+        filled.push('Service Trade');
+      }
+      setPricingType('starting_at');
+    } else if (activeCategory === 'Electronics') {
+      if (result.electronicsSubcategory && ELECTRONICS_SUBCATEGORIES.includes(result.electronicsSubcategory)) {
+        setElectronicsSubcategory(result.electronicsSubcategory);
+        filled.push('Subcategory');
+      }
+    } else if (isVeh) {
+      if (result.vehicleType && VEHICLE_BODY_TYPES.includes(result.vehicleType)) {
+        setVehicleType(result.vehicleType);
+        filled.push('Vehicle Type');
+      } else if (activeCategory === 'Motorcycles') {
+        setVehicleType('Motorcycle');
+        filled.push('Vehicle Type');
+      }
+
+      if (activeCategory === 'Cars for Rent') {
+        setVehicleListingType('For Hire');
+        setPricingType('daily');
+      } else if (result.vehicleListingType === 'For Hire' || result.vehicleListingType === 'For Sale') {
+        setVehicleListingType(result.vehicleListingType);
+        setPricingType(result.vehicleListingType === 'For Hire' ? 'daily' : 'fixed');
+      }
+
+      if (result.fuelType && FUEL_TYPES.includes(result.fuelType)) {
+        setFuelType(result.fuelType);
+        filled.push('Fuel');
+      }
+      if (result.transmission && TRANSMISSIONS.includes(result.transmission)) {
+        setTransmission(result.transmission);
+        filled.push('Transmission');
+      }
+    } else if (isProp) {
+      if (result.propertyType && PROPERTY_TYPES.includes(result.propertyType)) {
+        setPropertyType(result.propertyType);
+        filled.push('Property Type');
+      }
+      if (activeCategory === 'Holiday Homes') {
+        setPricingType('per_night');
+      } else if (activeCategory === 'Boardings & Annexes') {
+        setPricingType('monthly');
+      } else {
+        setPricingType('fixed');
+      }
+    } else if (activeCategory === 'Jobs') {
+      if (result.jobType && JOB_TYPES.includes(result.jobType)) {
+        setJobType(result.jobType);
+        filled.push('Job Type');
+      }
     }
 
     if (result.brand && result.brand.trim()) {
