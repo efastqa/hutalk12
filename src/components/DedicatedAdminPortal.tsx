@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api';
 import { AdminDashboard } from './AdminDashboard';
+import { NotificationCenter } from './NotificationCenter';
 import { Listing, EventItem, HeroAd, HeroAdSettings, PromoSlide, PromoSlidesSettings, VideoReelItem, EStore, User } from '../types';
 
 interface DedicatedAdminPortalProps {
@@ -623,6 +624,7 @@ export const DedicatedAdminPortal: React.FC<DedicatedAdminPortalProps> = ({
 
           {/* Right Navigation & Logout Actions */}
           <div className="flex items-center gap-2.5">
+            <NotificationCenter />
             <button
               type="button"
               onClick={onBackToMarketplace}

@@ -356,14 +356,16 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
       ? listing.price * stayNights
       : listing.price;
 
+  const adLink = typeof window !== 'undefined' ? `${window.location.origin}/item/${listing.id}` : `https://huta.lk/item/${listing.id}`;
+
   const waServiceMessage = encodeURIComponent(
-    `Hello! I saw your service listing on HUTA.lk: "${listing.title}" (${listing.serviceTrade || 'Professional Service'}). I would like to request an inspection / free quote for my location in ${listing.location}. Are you available?`
+    `Hello! I saw your service listing on HUTA.lk: "${listing.title}" (${listing.serviceTrade || 'Professional Service'}). Location: ${listing.location}.\n🔗 Ad Link: ${adLink}\nI would like to request an inspection / free quote. Are you available?`
   );
   const waHolidayMessage = encodeURIComponent(
-    `Hello! I would like to check availability on HUTA.lk for "${listing.title}" in ${listing.location}.\n• Check-In: ${checkInDate}\n• Check-Out: ${checkOutDate} (${stayNights} night${stayNights > 1 ? 's' : ''})\n• Guests: ${stayGuests}\n${listing.price > 0 ? `• Listed Rate: ${formatLKR(listing.price)}${listing.pricingType === 'per_weekend' ? '/weekend' : '/night'}` : ''}\nPlease let me know if these dates are available!`
+    `Hello! I would like to check availability on HUTA.lk for "${listing.title}" in ${listing.location}.\n🔗 Ad Link: ${adLink}\n• Check-In: ${checkInDate}\n• Check-Out: ${checkOutDate} (${stayNights} night${stayNights > 1 ? 's' : ''})\n• Guests: ${stayGuests}\n${listing.price > 0 ? `• Listed Rate: ${formatLKR(listing.price)}${listing.pricingType === 'per_weekend' ? '/weekend' : '/night'}` : ''}\nPlease let me know if these dates are available!`
   );
   const waProductMessage = encodeURIComponent(
-    `Hi! I saw your advertisement on HUTA.lk: "${listing.title}" (${formatLKR(listing.price)}). Is this still available?`
+    `Hi! I saw your advertisement on HUTA.lk: "${listing.title}" (${formatLKR(listing.price)} - ${listing.category}). Location: ${listing.location}.\n🔗 Ad Link: ${adLink}\nIs this still available?`
   );
   const whatsappUrl = `https://wa.me/${waPhone}?text=${
     isHolidayHome ? waHolidayMessage : isService ? waServiceMessage : waProductMessage

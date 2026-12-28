@@ -8,7 +8,6 @@ import {
 } from 'lucide-react';
 import { ViewTab, User } from '../types';
 import { ThemeToggle } from './ThemeToggle';
-import { NotificationCenter } from './NotificationCenter';
 import { motion } from 'motion/react';
 
 interface NavbarProps {
@@ -340,7 +339,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           )}
 
-          <NotificationCenter onOpenListingById={onOpenListingById} />
           <ThemeToggle variant="icon" id="nav-theme-toggle-icon" />
 
           {onOpenAppStore && (
