@@ -5506,6 +5506,13 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
     'Home & Garden',
     'Antique',
     'Fashion',
+    "Women's",
+    "Men's",
+    'Beauty & Cosmetics',
+    'Sports & Fitness',
+    'Books, Music & Education',
+    'Baby & Kids',
+    'Industrial & Heavy Machinery',
     'Services',
     'Jobs',
   ] as const;

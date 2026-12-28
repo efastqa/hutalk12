@@ -264,6 +264,11 @@ const CATEGORIES = [
   'Home & Garden',
   'Antique',
   'Fashion',
+  'Beauty & Cosmetics',
+  'Sports & Fitness',
+  'Books, Music & Education',
+  'Baby & Kids',
+  'Industrial & Heavy Machinery',
   'Services',
   'Jobs',
 ];
@@ -709,6 +714,7 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
   const [fashionSectionTab, setFashionSectionTab] = useState<'womens' | 'mens' | 'beauty'>('womens');
   const [itemCondition, setItemCondition] = useState('Brand New');
   const [storageCapacity, setStorageCapacity] = useState('128GB');
+  const [specificArea, setSpecificArea] = useState('');
 
   const [jobType, setJobType] = useState('Full-time');
   const [salaryPeriod, setSalaryPeriod] = useState('Monthly');
@@ -745,7 +751,15 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
     if (editingListing) {
       setTitle(editingListing.title || '');
       setCategory(editingListing.category || 'Electronics');
-      setLocation(editingListing.location || editingListing.district || 'Colombo');
+      const rawLoc = editingListing.location || editingListing.district || 'Colombo';
+      if (rawLoc.includes(',')) {
+        const parts = rawLoc.split(',').map((s) => s.trim());
+        setSpecificArea(parts[0]);
+        setLocation(DISTRICTS.includes(parts[1]) ? parts[1] : (DISTRICTS.includes(parts[0]) ? parts[0] : 'Colombo'));
+      } else {
+        setSpecificArea('');
+        setLocation(DISTRICTS.includes(rawLoc) ? rawLoc : 'Colombo');
+      }
       setPrice(editingListing.price ? editingListing.price.toLocaleString('en-US') : '0');
       setIsNegotiable(Boolean(editingListing.price === 0 || editingListing.pricingType === 'quote'));
       setIsFreeOrContact(editingListing.price === 0);
@@ -832,6 +846,7 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
         defaultCategory === 'Cars for Rent';
       setTitle('');
       setCategory(defaultCategory);
+      setSpecificArea('');
       setLocation(initialDistrict && DISTRICTS.includes(initialDistrict) ? initialDistrict : 'Colombo');
       setPrice('');
       setIsNegotiable(false);
@@ -1402,7 +1417,7 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
       const payload: Partial<Listing> & { isAdminLoggedIn?: boolean } = {
         title: title.trim(),
         category,
-        location,
+        location: specificArea.trim() ? `${specificArea.trim()}, ${location}` : location,
         district: location,
         price: finalPrice,
         phone: phone.trim(),
@@ -1447,13 +1462,13 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
             amenities: amenities.length > 0 ? amenities : undefined,
           } : {}),
         } : {}),
-        ...(category === 'Electronics' || category === 'Home & Garden' || category === 'Fashion' ? {
+        ...(category === 'Electronics' || category === 'Home & Garden' || category === 'Fashion' || category === "Women's" || category === "Men's" || category === 'Beauty & Cosmetics' || category === 'Sports & Fitness' || category === 'Books, Music & Education' || category === 'Baby & Kids' || category === 'Industrial & Heavy Machinery' ? {
           brand: brand.trim() || undefined,
           model: model.trim() || undefined,
           electronicsSubcategory: category === 'Electronics' ? electronicsSubcategory : undefined,
-          womensSubcategory: category === 'Fashion' && fashionSectionTab === 'womens' ? womensSubcategory : undefined,
-          mensSubcategory: category === 'Fashion' && fashionSectionTab === 'mens' ? mensSubcategory : undefined,
-          beautySubcategory: category === 'Fashion' && fashionSectionTab === 'beauty' ? beautySubcategory : undefined,
+          beautySubcategory: category === 'Beauty & Cosmetics' ? beautySubcategory : (category === 'Fashion' && fashionSectionTab === 'beauty' ? beautySubcategory : undefined),
+          womensSubcategory: category === "Women's" ? womensSubcategory : (category === 'Fashion' && fashionSectionTab === 'womens' ? womensSubcategory : undefined),
+          mensSubcategory: category === "Men's" ? mensSubcategory : (category === 'Fashion' && fashionSectionTab === 'mens' ? mensSubcategory : undefined),
           itemCondition: itemCondition || undefined,
           storageCapacity: category === 'Electronics' ? storageCapacity : undefined,
         } : {}),
@@ -2700,18 +2715,52 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
                 </div>
               )}
 
-              {/* Custom Category Fields: Home & Garden or Fashion */}
-              {(category === 'Home & Garden' || category === 'Fashion') && (
+              {/* Custom Category Fields: Item Specs & Condition */}
+              {(category === 'Home & Garden' || category === 'Fashion' || category === "Women's" || category === "Men's" || category === 'Beauty & Cosmetics' || category === 'Sports & Fitness' || category === 'Books, Music & Education' || category === 'Baby & Kids' || category === 'Industrial & Heavy Machinery') && (
                 <div className="p-3.5 sm:p-4 bg-gradient-to-br from-purple-50/70 to-pink-50/40 rounded-2xl border border-purple-200/80 space-y-3 animate-in fade-in duration-200">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
                       <Tag className="w-4 h-4 text-purple-600" />
-                      <span>{category === 'Fashion' ? 'Fashion & Beauty Options' : 'Item Details & Condition'}</span>
+                      <span>{category === 'Fashion' ? 'Fashion & Beauty Options' : category === "Women's" ? "Women's Fashion Details" : category === "Men's" ? "Men's Fashion Details" : category === 'Beauty & Cosmetics' ? 'Beauty & Cosmetics Details' : category === 'Sports & Fitness' ? 'Sports & Fitness Specs' : 'Item Details & Condition'}</span>
                     </span>
                     <span className="text-[10px] text-purple-800 bg-purple-100 font-bold px-2 py-0.5 rounded-md">
                       Item Specs
                     </span>
                   </div>
+
+                  {category === "Women's" && (
+                    <div>
+                      <label className="block text-[10px] font-bold text-gray-600 uppercase tracking-wider mb-1">
+                        Women&apos;s Subcategory
+                      </label>
+                      <select
+                        value={womensSubcategory}
+                        onChange={(e) => setWomensSubcategory(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs focus:border-[#FF5A36] outline-none bg-white font-medium"
+                      >
+                        {WOMENS_SUBCATEGORIES.map((sub) => (
+                          <option key={sub} value={sub}>{sub}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {category === "Men's" && (
+                    <div>
+                      <label className="block text-[10px] font-bold text-gray-600 uppercase tracking-wider mb-1">
+                        Men&apos;s Subcategory
+                      </label>
+                      <select
+                        value={mensSubcategory}
+                        onChange={(e) => setMensSubcategory(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs focus:border-[#FF5A36] outline-none bg-white font-medium"
+                      >
+                        {MENS_SUBCATEGORIES.map((sub) => (
+                          <option key={sub} value={sub}>{sub}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
                   {category === 'Fashion' && (
                     <div className="space-y-3">
@@ -3247,31 +3296,7 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
                 )}
               </div>
 
-              {/* Optional Video Ad / Walkthrough (YouTube, MP4, WebM) */}
-              <div className="bg-purple-50/50 rounded-2xl p-3.5 border border-purple-200/80 space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
-                    <Film className="w-3.5 h-3.5 text-purple-600" />
-                    <span>Video Ad or Walkthrough Clip</span>
-                    <span className="text-[10px] font-normal text-gray-500">(Optional)</span>
-                  </label>
-                  <span className="text-[10px] font-bold text-purple-700 bg-purple-100 px-2 py-0.5 rounded-full">
-                    16:9 / MP4 / YouTube
-                  </span>
-                </div>
-                <div className="relative">
-                  <input
-                    type="url"
-                    value={videoUrl}
-                    onChange={(e) => setVideoUrl(e.target.value)}
-                    placeholder="e.g. https://www.youtube.com/watch?v=... or direct .mp4/.webm video link"
-                    className="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-xs focus:border-purple-600 outline-none bg-white font-medium"
-                  />
-                </div>
-                <p className="text-[11px] text-gray-500 leading-relaxed">
-                  Supported formats: <strong>YouTube links, MP4, WebM</strong>. Optimal size: <strong>16:9 widescreen (1920×1080 or 1280×720)</strong>. Gives buyers a realistic 360° video inspection of your vehicle or property.
-                </p>
-              </div>
+
 
               {/* District / Location (Placed towards the end before Facebook Media) */}
               <div className="pt-1">
@@ -3293,8 +3318,26 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
                     </option>
                   ))}
                 </select>
+              </div>
+
+              {/* Specific Town / Area / Place */}
+              <div className="pt-2">
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-purple-600" />
+                    <span>Specific Town / Area / Place <span className="text-[10px] font-normal text-gray-500">(Optional)</span></span>
+                  </label>
+                  <span className="text-[10px] text-gray-400">e.g. Nugegoda, Kollupitiya</span>
+                </div>
+                <input
+                  type="text"
+                  value={specificArea}
+                  onChange={(e) => setSpecificArea(e.target.value)}
+                  placeholder="e.g. Nugegoda, Dehiwala, Kandy City, Galle Fort"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:border-[#FF5A36] outline-none bg-white font-medium"
+                />
                 <p className="text-[10px] text-gray-400 mt-1">
-                  Your ad will be searchable across this district and islandwide.
+                  Your ad will be searchable across this location and islandwide.
                 </p>
               </div>
 
