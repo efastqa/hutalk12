@@ -264,6 +264,8 @@ const CATEGORIES = [
   'Home & Garden',
   'Antique',
   'Fashion',
+  "Women's",
+  "Men's",
   'Beauty & Cosmetics',
   'Sports & Fitness',
   'Books, Music & Education',
@@ -1883,7 +1885,10 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
                     } else if (
                       nextCategory === 'Electronics' ||
                       nextCategory === 'Home & Garden' ||
-                      nextCategory === 'Fashion'
+                      nextCategory === 'Fashion' ||
+                      nextCategory === "Women's" ||
+                      nextCategory === "Men's" ||
+                      nextCategory === 'Beauty & Cosmetics'
                     ) {
                       if (!ITEM_CONDITIONS.includes(itemCondition)) {
                         setItemCondition('Brand New');
