@@ -599,6 +599,34 @@ const ELECTRONICS_SUBCATEGORIES = [
   'Gaming & Consoles',
   'Computer & Phone Accessories',
 ];
+
+const WOMENS_SUBCATEGORIES = [
+  'Sarees & Lehengas',
+  'Designer Frocks & Dresses',
+  'Office Wear & Blouses',
+  'Handbags & Purses',
+  'Shoes & Footwear',
+  'Jewelry & Accessories',
+  'Other Women’s Fashion',
+];
+const MENS_SUBCATEGORIES = [
+  'Formal Suits & Trousers',
+  'Casual Shirts & Polos',
+  'Denim & T-Shirts',
+  'Traditional Wear (Sarong & Kurta)',
+  'Watches, Belts & Wallets',
+  'Men’s Footwear',
+  'Other Men’s Fashion',
+];
+const BEAUTY_SUBCATEGORIES = [
+  'Skincare & Serums',
+  'Bridal & Salon Makeup',
+  'Perfumes & Fragrances',
+  'Hair Care & Styling',
+  'Cosmetics & Lipstick',
+  'Grooming & Shaving',
+  'Other Beauty & Care',
+];
 const ITEM_CONDITIONS = ['Brand New', 'Used - Like New', 'Used - Good', 'Used - Fair', 'Refurbished'];
 const STORAGE_CAPACITIES = ['32GB', '64GB', '128GB', '256GB', '512GB', '1TB', '2TB', 'N/A'];
 
@@ -675,6 +703,10 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
   const [amenities, setAmenities] = useState<string[]>(['AC', 'Wi-Fi']);
 
   const [electronicsSubcategory, setElectronicsSubcategory] = useState('Mobile Phones & Smartphones');
+  const [womensSubcategory, setWomensSubcategory] = useState('Sarees & Lehengas');
+  const [mensSubcategory, setMensSubcategory] = useState('Formal Suits & Trousers');
+  const [beautySubcategory, setBeautySubcategory] = useState('Skincare & Serums');
+  const [fashionSectionTab, setFashionSectionTab] = useState<'womens' | 'mens' | 'beauty'>('womens');
   const [itemCondition, setItemCondition] = useState('Brand New');
   const [storageCapacity, setStorageCapacity] = useState('128GB');
 
@@ -907,6 +939,9 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
     transmission?: string;
     propertyType?: string;
     jobType?: string;
+    womensSubcategory?: string;
+    mensSubcategory?: string;
+    beautySubcategory?: string;
     estimatedPriceLKR?: number;
     priceLowLKR?: number;
     priceHighLKR?: number;
@@ -960,6 +995,20 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
       if (result.electronicsSubcategory && ELECTRONICS_SUBCATEGORIES.includes(result.electronicsSubcategory)) {
         setElectronicsSubcategory(result.electronicsSubcategory);
         filled.push('Subcategory');
+      }
+    } else if (activeCategory === 'Fashion') {
+      if (result.womensSubcategory && WOMENS_SUBCATEGORIES.includes(result.womensSubcategory)) {
+        setFashionSectionTab('womens');
+        setWomensSubcategory(result.womensSubcategory);
+        filled.push("Women's Subcategory");
+      } else if (result.mensSubcategory && MENS_SUBCATEGORIES.includes(result.mensSubcategory)) {
+        setFashionSectionTab('mens');
+        setMensSubcategory(result.mensSubcategory);
+        filled.push("Men's Subcategory");
+      } else if (result.beautySubcategory && BEAUTY_SUBCATEGORIES.includes(result.beautySubcategory)) {
+        setFashionSectionTab('beauty');
+        setBeautySubcategory(result.beautySubcategory);
+        filled.push('Beauty Subcategory');
       }
     } else if (isVeh) {
       if (result.vehicleType && VEHICLE_BODY_TYPES.includes(result.vehicleType)) {
@@ -1402,6 +1451,9 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
           brand: brand.trim() || undefined,
           model: model.trim() || undefined,
           electronicsSubcategory: category === 'Electronics' ? electronicsSubcategory : undefined,
+          womensSubcategory: category === 'Fashion' && fashionSectionTab === 'womens' ? womensSubcategory : undefined,
+          mensSubcategory: category === 'Fashion' && fashionSectionTab === 'mens' ? mensSubcategory : undefined,
+          beautySubcategory: category === 'Fashion' && fashionSectionTab === 'beauty' ? beautySubcategory : undefined,
           itemCondition: itemCondition || undefined,
           storageCapacity: category === 'Electronics' ? storageCapacity : undefined,
         } : {}),
@@ -2654,12 +2706,103 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
                       <Tag className="w-4 h-4 text-purple-600" />
-                      <span>Item Details & Condition</span>
+                      <span>{category === 'Fashion' ? 'Fashion & Beauty Options' : 'Item Details & Condition'}</span>
                     </span>
                     <span className="text-[10px] text-purple-800 bg-purple-100 font-bold px-2 py-0.5 rounded-md">
                       Item Specs
                     </span>
                   </div>
+
+                  {category === 'Fashion' && (
+                    <div className="space-y-3">
+                      <div className="flex bg-white/80 p-1 rounded-xl border border-purple-200">
+                        <button
+                          type="button"
+                          onClick={() => setFashionSectionTab('womens')}
+                          className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-all ${
+                            fashionSectionTab === 'womens'
+                              ? 'bg-[#FF5A36] text-white shadow-sm'
+                              : 'text-gray-600 hover:text-gray-900'
+                          }`}
+                        >
+                          Women&apos;s Wear
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFashionSectionTab('mens')}
+                          className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-all ${
+                            fashionSectionTab === 'mens'
+                              ? 'bg-[#FF5A36] text-white shadow-sm'
+                              : 'text-gray-600 hover:text-gray-900'
+                          }`}
+                        >
+                          Men&apos;s Wear
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFashionSectionTab('beauty')}
+                          className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-all ${
+                            fashionSectionTab === 'beauty'
+                              ? 'bg-[#FF5A36] text-white shadow-sm'
+                              : 'text-gray-600 hover:text-gray-900'
+                          }`}
+                        >
+                          Beauty & Care
+                        </button>
+                      </div>
+
+                      {fashionSectionTab === 'womens' && (
+                        <div>
+                          <label className="block text-[10px] font-bold text-gray-600 uppercase tracking-wider mb-1">
+                            Women&apos;s Subcategory
+                          </label>
+                          <select
+                            value={womensSubcategory}
+                            onChange={(e) => setWomensSubcategory(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs focus:border-[#FF5A36] outline-none bg-white font-medium"
+                          >
+                            {WOMENS_SUBCATEGORIES.map((sub) => (
+                              <option key={sub} value={sub}>{sub}</option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      {fashionSectionTab === 'mens' && (
+                        <div>
+                          <label className="block text-[10px] font-bold text-gray-600 uppercase tracking-wider mb-1">
+                            Men&apos;s Subcategory
+                          </label>
+                          <select
+                            value={mensSubcategory}
+                            onChange={(e) => setMensSubcategory(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs focus:border-[#FF5A36] outline-none bg-white font-medium"
+                          >
+                            {MENS_SUBCATEGORIES.map((sub) => (
+                              <option key={sub} value={sub}>{sub}</option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      {fashionSectionTab === 'beauty' && (
+                        <div>
+                          <label className="block text-[10px] font-bold text-gray-600 uppercase tracking-wider mb-1">
+                            Beauty & Cosmetics Subcategory
+                          </label>
+                          <select
+                            value={beautySubcategory}
+                            onChange={(e) => setBeautySubcategory(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs focus:border-[#FF5A36] outline-none bg-white font-medium"
+                          >
+                            {BEAUTY_SUBCATEGORIES.map((sub) => (
+                              <option key={sub} value={sub}>{sub}</option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
@@ -2685,7 +2828,7 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
                         type="text"
                         value={brand}
                         onChange={(e) => setBrand(e.target.value)}
-                        placeholder="e.g. Damro, IKEA, Singer, Nike, Zara"
+                        placeholder="e.g. Nike, Zara, Lovi Ceylon, Spa Ceylon"
                         className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs focus:border-[#FF5A36] outline-none bg-white font-medium"
                       />
                     </div>

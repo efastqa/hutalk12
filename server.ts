@@ -5590,6 +5590,36 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
     'Villa / Holiday Home',
   ] as const;
 
+  const ALLOWED_WOMENS_SUBCATEGORIES = [
+    'Sarees & Lehengas',
+    'Designer Frocks & Dresses',
+    'Office Wear & Blouses',
+    'Handbags & Purses',
+    'Shoes & Footwear',
+    'Jewelry & Accessories',
+    'Other Women’s Fashion',
+  ] as const;
+
+  const ALLOWED_MENS_SUBCATEGORIES = [
+    'Formal Suits & Trousers',
+    'Casual Shirts & Polos',
+    'Denim & T-Shirts',
+    'Traditional Wear (Sarong & Kurta)',
+    'Watches, Belts & Wallets',
+    'Men’s Footwear',
+    'Other Men’s Fashion',
+  ] as const;
+
+  const ALLOWED_BEAUTY_SUBCATEGORIES = [
+    'Skincare & Serums',
+    'Bridal & Salon Makeup',
+    'Perfumes & Fragrances',
+    'Hair Care & Styling',
+    'Cosmetics & Lipstick',
+    'Grooming & Shaving',
+    'Other Beauty & Care',
+  ] as const;
+
   const ALLOWED_JOB_TYPES = [
     'Full-time',
     'Part-time',
@@ -5667,6 +5697,8 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
    - If category is "Vehicles", "Motorcycles", or "Cars for Rent": set vehicleType from (${ALLOWED_VEHICLE_TYPES.join(' | ')}), vehicleListingType from (For Sale | For Hire), and set fuelType (${ALLOWED_FUEL_TYPES.join(' | ')}) / transmission (${ALLOWED_TRANSMISSIONS.join(' | ')}) only if visually clear or well-known for that exact model.
    - If category is "Property", "Boardings & Annexes", or "Holiday Homes": set propertyType from (${ALLOWED_PROPERTY_TYPES.join(' | ')}).
    - If category is "Jobs": set jobType from (${ALLOWED_JOB_TYPES.join(' | ')}).
+   - If category is "Fashion": determine if it is Women's, Men's, or General Fashion, and set womensSubcategory from (${ALLOWED_WOMENS_SUBCATEGORIES.join(' | ')}) or mensSubcategory from (${ALLOWED_MENS_SUBCATEGORIES.join(' | ')}).
+   - If item/photo is related to Beauty, Cosmetics, Salon, or Perfume (even if under Fashion or Home & Garden): set beautySubcategory from (${ALLOWED_BEAUTY_SUBCATEGORIES.join(' | ')}).
 5. Estimate realistic Sri Lankan LKR price (plus low and high range; 0 if unknown/quote-based) and write a clear 2-paragraph marketplace description encouraging serious inquiries via call or WhatsApp.`,
           },
         ],
@@ -5701,6 +5733,21 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
                 type: 'string',
                 enum: ['', ...ALLOWED_ELECTRONICS_SUBCATEGORIES],
                 description: 'Best matching electronics subcategory when category is Electronics; otherwise empty string.',
+              },
+              womensSubcategory: {
+                type: 'string',
+                enum: ['', ...ALLOWED_WOMENS_SUBCATEGORIES],
+                description: 'Best matching women apparel/accessory subcategory; otherwise empty string.',
+              },
+              mensSubcategory: {
+                type: 'string',
+                enum: ['', ...ALLOWED_MENS_SUBCATEGORIES],
+                description: 'Best matching men apparel/accessory subcategory; otherwise empty string.',
+              },
+              beautySubcategory: {
+                type: 'string',
+                enum: ['', ...ALLOWED_BEAUTY_SUBCATEGORIES],
+                description: 'Best matching beauty/cosmetic/fragrance subcategory; otherwise empty string.',
               },
               vehicleType: {
                 type: 'string',
@@ -5798,6 +5845,9 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
       const jobType = validCategory === 'Jobs'
         ? pickAllowed(parsed.jobType, ALLOWED_JOB_TYPES)
         : '';
+      const womensSubcategory = pickAllowed(parsed.womensSubcategory, ALLOWED_WOMENS_SUBCATEGORIES);
+      const mensSubcategory = pickAllowed(parsed.mensSubcategory, ALLOWED_MENS_SUBCATEGORIES);
+      const beautySubcategory = pickAllowed(parsed.beautySubcategory, ALLOWED_BEAUTY_SUBCATEGORIES);
 
       return res.json({
         title: String(parsed.title || '').trim().slice(0, 140),
@@ -5807,6 +5857,9 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
         condition: validCondition,
         serviceTrade,
         electronicsSubcategory,
+        womensSubcategory,
+        mensSubcategory,
+        beautySubcategory,
         vehicleType,
         vehicleListingType,
         fuelType,

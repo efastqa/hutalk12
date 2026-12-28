@@ -65,6 +65,11 @@ export interface Listing {
   electronicsSubcategory?: string;
   storageCapacity?: string;
 
+  // Fashion & Beauty Subcategories
+  womensSubcategory?: string;
+  mensSubcategory?: string;
+  beautySubcategory?: string;
+
   // Jobs
   jobType?: 'Full-time' | 'Part-time' | 'Contract' | 'Remote' | 'Internship' | string;
   salaryPeriod?: 'Monthly' | 'Weekly' | 'Hourly' | 'Negotiable' | string;
