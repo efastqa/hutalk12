@@ -37,7 +37,7 @@ import {
   User,
 } from '../types';
 import { api } from '../services/api';
-import { SRI_LANKA_DISTRICTS_SEO } from '../utils/seo';
+import { SRI_LANKA_DISTRICTS_SEO, buildPublicListingUrl } from '../utils/seo';
 
 import hubBoardingRoomImg from '../assets/images/hub_boarding_room_1796117419041.jpg';
 import hubSkilledTradesImg from '../assets/images/hub_skilled_trades_1796117419405.jpg';
@@ -1187,7 +1187,7 @@ export const SriLankaLifeHubPage: React.FC<SriLankaLifeHubPageProps> = ({
                               </button>
                               {wa && (
                                 <a
-                                  href={`https://wa.me/${wa}?text=${encodeURIComponent(`Hi, I saw your boarding ad "${item.title}" on HUTA.LK. Is it available?`)}`}
+                                  href={`https://wa.me/${wa}?text=${encodeURIComponent(`Hi! I saw your boarding ad on HUTA Marketplace:\n"${item.title}" (${item.location})\nIs this still available?\n${buildPublicListingUrl(item)}`)}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="min-h-[40px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
@@ -1359,7 +1359,7 @@ export const SriLankaLifeHubPage: React.FC<SriLankaLifeHubPageProps> = ({
                                 </a>
                                 {wa && (
                                   <a
-                                    href={`https://wa.me/${wa}?text=${encodeURIComponent(`Hi, I found your service "${pro.title}" on HUTA.LK and need assistance in ${districtFilter}.`)}`}
+                                    href={`https://wa.me/${wa}?text=${encodeURIComponent(`Hi! I found your service on HUTA Marketplace:\n"${pro.title}"\nNeed assistance in ${districtFilter}.\n${buildPublicListingUrl(pro)}`)}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="min-h-[40px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
@@ -2259,7 +2259,7 @@ export const SriLankaLifeHubPage: React.FC<SriLankaLifeHubPageProps> = ({
                             <div className="px-4 pb-4 pt-2 border-t border-gray-100 dark:border-white/5 flex items-center gap-2">
                               {wa && (
                                 <a
-                                  href={`https://wa.me/${wa}?text=${encodeURIComponent(`Hi, I would like a catering/bakery quote for ~${guestCount} guests regarding "${vendor.title}" from HUTA.LK.`)}`}
+                                  href={`https://wa.me/${wa}?text=${encodeURIComponent(`Hi! I would like a catering/bakery quote for ~${guestCount} guests for "${vendor.title}" on HUTA Marketplace.\n${buildPublicListingUrl(vendor)}`)}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="flex-1 min-h-[38px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"

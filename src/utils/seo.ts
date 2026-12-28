@@ -121,9 +121,15 @@ export function getCategorySeo(categoryOrSlug?: string): SeoCategoryMeta | undef
   return CATEGORY_BY_SLUG.get(normalized) || CATEGORY_BY_NAME.get(normalized);
 }
 
+export const PUBLIC_SITE_ORIGIN = 'https://huta.lk';
+
 export function buildListingSeoPath(listing: Pick<Listing, 'id' | 'title'>): string {
   const slug = slugifySeo(listing.title);
   return `/ad/${slug}--${encodeURIComponent(listing.id)}`;
+}
+
+export function buildPublicListingUrl(listing: Pick<Listing, 'id' | 'title'>): string {
+  return `${PUBLIC_SITE_ORIGIN}${buildListingSeoPath(listing)}`;
 }
 
 export function buildEStoreSeoPath(store: Pick<EStore, 'id' | 'storeName'>): string {
@@ -237,9 +243,10 @@ export function parseSeoRoute(pathname: string, search: string = ''): ParsedSeoR
     return { tab: 'admin_dashboard' };
   }
 
-  // 2. Clean Listing route: /ad/:slug--id or /ad/:id
-  if (lowerPath.startsWith('/ad/')) {
-    const seg = cleanPath.slice('/ad/'.length).split('/')[0];
+  // 2. Clean Listing route: /ad/:slug--id or /ad/:id (plus /item/:id alias)
+  if (lowerPath.startsWith('/ad/') || lowerPath.startsWith('/item/')) {
+    const prefixLen = lowerPath.startsWith('/ad/') ? '/ad/'.length : '/item/'.length;
+    const seg = cleanPath.slice(prefixLen).split('/')[0];
     if (seg) {
       return { tab: 'marketplace', listingId: extractIdFromSlugSegment(seg) };
     }
@@ -485,9 +492,20 @@ export function buildSeoMetaPayload(options: {
       (listing.image && !listing.image.startsWith('data:') ? listing.image : undefined);
     const catMeta = getCategorySeo(listing.category);
 
+    const intentText =
+      listing.category === 'Services'
+        ? 'service available'
+        : listing.category === 'Jobs'
+        ? 'job vacancy'
+        : listing.category === 'Cars for Rent' || listing.vehicleListingType === 'For Hire'
+        ? 'for hire'
+        : listing.category === 'Boardings & Annexes' || listing.category === 'Holiday Homes'
+        ? 'for rent'
+        : 'for sale';
+
     return {
       title: `${shortTitle} (${priceText}) in ${districtName} | HUTA.LK`,
-      description: `${listing.title} for sale in ${districtName}, Sri Lanka — ${priceText}. ${
+      description: `${listing.title} ${intentText} in ${districtName}, Sri Lanka — ${priceText}. ${
         rawDesc ? `${rawDesc}. ` : ''
       }Contact seller directly on HUTA.LK.`,
       canonicalUrl: `${origin}${cleanPath}`,

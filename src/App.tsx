@@ -32,6 +32,7 @@ import { NewYearTypingBanner } from './components/NewYearTypingBanner';
 import {
   parseSeoRoute,
   buildListingSeoPath,
+  buildPublicListingUrl,
   buildEStoreSeoPath,
   buildTabSeoPath,
   buildSeoMetaPayload,
@@ -1568,11 +1569,11 @@ export default function App() {
     showToast('Admin session ended.', 'info');
   };
 
-  // Share Link (Uses clean SEO /ad/<slug>--<id> URL with OpenGraph preview)
+  // Share Link (Uses clean SEO https://huta.lk/ad/<slug>--<id> URL with OpenGraph preview)
   const handleCopyShareLink = async (listing: Listing) => {
-    const shareUrl = `${window.location.origin}${buildListingSeoPath(listing)}`;
+    const shareUrl = buildPublicListingUrl(listing);
     const priceLabel =
-      Number(listing.price) > 0 ? `Rs ${Number(listing.price).toLocaleString('en-LK')}` : 'Contact Seller';
+      Number(listing.price) > 0 ? `Rs ${Number(listing.price).toLocaleString('en-LK')}` : 'Contact for Price';
     const text = `${listing.title} (${priceLabel}) — ${listing.location}, Sri Lanka\n${shareUrl}`;
 
     if (navigator.share) {

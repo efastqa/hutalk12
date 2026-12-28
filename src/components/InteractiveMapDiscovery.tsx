@@ -39,6 +39,7 @@ import {
   GeoLocation,
 } from '../utils/geoUtils';
 import { formatLKR } from './ListingsSection';
+import { buildPublicListingUrl } from '../utils/seo';
 
 // API Key configuration
 const GOOGLE_MAPS_API_KEY =
@@ -753,7 +754,12 @@ export const InteractiveMapDiscovery: React.FC<InteractiveMapDiscoveryProps> = (
                       </button>
 
                       <a
-                        href={`https://wa.me/${selectedListing.phone.replace(/[^0-9]/g, '')}`}
+                        href={`https://wa.me/${(() => {
+                          const digits = (selectedListing.phone || '').replace(/[^0-9]/g, '');
+                          return digits.startsWith('94') ? digits : digits.startsWith('0') ? `94${digits.slice(1)}` : `94${digits}`;
+                        })()}?text=${encodeURIComponent(
+                          `Hi! I saw your ad on HUTA Marketplace:\n"${selectedListing.title}" (${Number(selectedListing.price) > 0 ? formatLKR(selectedListing.price) : 'Contact for Price'} • ${selectedListing.category})\nLocation: ${selectedListing.location}\nIs this still available?\n${buildPublicListingUrl(selectedListing)}`
+                        )}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold text-center flex items-center justify-center gap-1 transition-colors"

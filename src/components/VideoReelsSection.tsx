@@ -23,6 +23,7 @@ import { Listing, VideoReelItem } from '../types';
 import { formatLKR } from './ListingsSection';
 import { AddStoryModal } from './AddStoryModal';
 import { api } from '../services/api';
+import { buildPublicListingUrl } from '../utils/seo';
 
 // By default, no dummy inspection reels (per user request to remove default reels)
 const DEFAULT_CURATED_REELS: VideoReelItem[] = [];
@@ -493,8 +494,14 @@ const VideoReelViewerModal: React.FC<VideoReelViewerModalProps> = ({
     if (digits.startsWith('0')) digits = '94' + digits.substring(1);
     if (!digits.startsWith('94')) digits = '94' + digits;
 
+    const waPrice = Number(currentReel.price) > 0 ? formatLKR(currentReel.price) : 'Contact for Price';
+    const adUrl = currentReel.listing
+      ? buildPublicListingUrl(currentReel.listing)
+      : currentReel.listingId
+      ? buildPublicListingUrl({ id: currentReel.listingId, title: currentReel.title })
+      : '';
     const message = encodeURIComponent(
-      `Hi! I saw your verified video inspection for "${currentReel.title}" (${formatLKR(currentReel.price)}) on HUTA.LK. Is it still available?`
+      `Hi! I saw your verified video inspection for "${currentReel.title}" (${waPrice}) on HUTA Marketplace. Is it still available?${adUrl ? `\n${adUrl}` : ''}`
     );
     window.open(`https://wa.me/${digits}?text=${message}`, '_blank');
   };

@@ -46,6 +46,7 @@ import { ReviewList } from './ReviewList';
 import { ReportModal } from './ReportModal';
 import { AdLocationMapCard } from './AdLocationMapCard';
 import { api } from '../services/api';
+import { buildPublicListingUrl } from '../utils/seo';
 
 const FALLBACK_AD_IMAGE = '/assets/hero_light_bg.jpg';
 
@@ -356,16 +357,18 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
       ? listing.price * stayNights
       : listing.price;
 
-  const adLink = typeof window !== 'undefined' ? `${window.location.origin}/item/${listing.id}` : `https://huta.lk/item/${listing.id}`;
+  const adLink = buildPublicListingUrl(listing);
+  const waPriceText =
+    Number(listing.price) > 0 ? formatLKR(listing.price) : 'Contact for Price';
 
   const waServiceMessage = encodeURIComponent(
-    `Hello! I saw your service listing on HUTA.lk: "${listing.title}" (${listing.serviceTrade || 'Professional Service'}). Location: ${listing.location}.\n🔗 Ad Link: ${adLink}\nI would like to request an inspection / free quote. Are you available?`
+    `Hello! I saw your service on HUTA Marketplace:\n"${listing.title}" (${listing.serviceTrade || 'Professional Service'})\nLocation: ${listing.location}\nI would like to request an inspection / free quote. Are you available?\n${adLink}`
   );
   const waHolidayMessage = encodeURIComponent(
-    `Hello! I would like to check availability on HUTA.lk for "${listing.title}" in ${listing.location}.\n🔗 Ad Link: ${adLink}\n• Check-In: ${checkInDate}\n• Check-Out: ${checkOutDate} (${stayNights} night${stayNights > 1 ? 's' : ''})\n• Guests: ${stayGuests}\n${listing.price > 0 ? `• Listed Rate: ${formatLKR(listing.price)}${listing.pricingType === 'per_weekend' ? '/weekend' : '/night'}` : ''}\nPlease let me know if these dates are available!`
+    `Hello! I would like to check availability for "${listing.title}" in ${listing.location} on HUTA Marketplace.\n• Check-In: ${checkInDate}\n• Check-Out: ${checkOutDate} (${stayNights} night${stayNights > 1 ? 's' : ''})\n• Guests: ${stayGuests}\n${listing.price > 0 ? `• Listed Rate: ${formatLKR(listing.price)}${listing.pricingType === 'per_weekend' ? '/weekend' : '/night'}\n` : ''}Please let me know if these dates are available!\n${adLink}`
   );
   const waProductMessage = encodeURIComponent(
-    `Hi! I saw your advertisement on HUTA.lk: "${listing.title}" (${formatLKR(listing.price)} - ${listing.category}). Location: ${listing.location}.\n🔗 Ad Link: ${adLink}\nIs this still available?`
+    `Hi! I saw your ad on HUTA Marketplace:\n"${listing.title}" (${waPriceText} • ${listing.category})\nLocation: ${listing.location}\nIs this still available?\n${adLink}`
   );
   const whatsappUrl = `https://wa.me/${waPhone}?text=${
     isHolidayHome ? waHolidayMessage : isService ? waServiceMessage : waProductMessage

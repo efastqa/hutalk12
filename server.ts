@@ -6487,11 +6487,13 @@ Price: Rs ${price ? Number(price).toLocaleString('en-LK') : 'Negotiable'}. Price
     const safeBuyerPhone = String(buyerPhone || '').trim().slice(0, 24);
     const safeNote = String(message || 'Is this still available?').trim().slice(0, 300);
 
+    const adLink = `https://huta.lk${buildListingSeoPath(listing)}`;
     const bodyLines = [
-      `New HUTA.lk Buyer Inquiry`,
+      `New HUTA Marketplace Buyer Inquiry`,
       `Ad: ${listing.title}`,
       `From: ${safeBuyerName}${safeBuyerPhone ? ` (${safeBuyerPhone})` : ''}`,
       `Message: ${safeNote}`,
+      adLink,
     ];
 
     const result = await sendWhatsAppCloudMessage({

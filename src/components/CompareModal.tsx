@@ -18,6 +18,7 @@ import {
 import { Listing } from '../types';
 import { formatLKR } from './ListingsSection';
 import { isImagePixelWatermarked } from '../utils/watermark';
+import { buildPublicListingUrl } from '../utils/seo';
 
 interface CompareModalProps {
   isOpen: boolean;
@@ -162,8 +163,10 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                         : cleanPhone.startsWith('0')
                         ? '94' + cleanPhone.substring(1)
                         : '94' + cleanPhone;
+                      const waPriceText =
+                        Number(item.price) > 0 ? formatLKR(item.price) : 'Contact for Price';
                       const waMsg = encodeURIComponent(
-                        `Hi! I saw your advertisement on HUTA.lk: "${item.title}" (${formatLKR(item.price)}). Is this still available?`
+                        `Hi! I saw your ad on HUTA Marketplace:\n"${item.title}" (${waPriceText} • ${item.category})\nLocation: ${item.location}\nIs this still available?\n${buildPublicListingUrl(item)}`
                       );
                       const waUrl = `https://wa.me/${waPhone}?text=${waMsg}`;
 
