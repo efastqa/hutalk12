@@ -39,16 +39,17 @@ export const NewYearTypingBanner: React.FC<NewYearTypingBannerProps> = ({
 
   useEffect(() => {
     const fullText = `${currentMsg.headline} — ${currentMsg.highlight}`;
-    const typingSpeed = isDeleting ? 25 : 50;
-    const pauseTime = isDeleting ? 300 : 3000;
+    const typingSpeed = isDeleting ? 28 : 52;
+    const pauseTime = isDeleting ? 350 : 3200;
 
+    let pauseTimer: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       if (!isDeleting) {
         if (charIndex < fullText.length) {
           setDisplayedText(fullText.substring(0, charIndex + 1));
           setCharIndex((prev) => prev + 1);
         } else {
-          setTimeout(() => setIsDeleting(true), pauseTime);
+          pauseTimer = setTimeout(() => setIsDeleting(true), pauseTime);
         }
       } else {
         if (charIndex > 0) {
@@ -61,7 +62,10 @@ export const NewYearTypingBanner: React.FC<NewYearTypingBannerProps> = ({
       }
     }, typingSpeed);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (pauseTimer) clearTimeout(pauseTimer);
+    };
   }, [charIndex, isDeleting, msgIndex, currentMsg]);
 
   const handleCta = () => {
@@ -89,13 +93,13 @@ export const NewYearTypingBanner: React.FC<NewYearTypingBannerProps> = ({
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider bg-black/25 px-2 py-0.2 rounded-full text-amber-200">
-                <Sparkles className="w-2.5 h-2.5 text-amber-300 animate-pulse" />
+                <Sparkles className="w-2.5 h-2.5 text-amber-300" />
                 {currentMsg.badge}
               </span>
             </div>
-            <h2 className="text-xs sm:text-sm font-extrabold tracking-tight leading-snug truncate">
+            <h2 className="text-xs sm:text-sm font-extrabold tracking-tight leading-snug truncate min-h-[1.25rem]">
               <span>{displayedText}</span>
-              <span className="inline-block w-1.5 h-3 bg-white ml-1 animate-ping" />
+              <span className="huta-caret inline-block w-0.5 h-3.5 bg-white ml-0.5 align-middle" />
             </h2>
           </div>
         </div>

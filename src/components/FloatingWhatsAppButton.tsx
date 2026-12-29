@@ -90,25 +90,11 @@ export const FloatingWhatsAppButton: React.FC<FloatingWhatsAppButtonProps> = ({
           transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
           className="relative w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br from-[#25D366] via-[#1FA855] to-[#128C7E] text-white shadow-[0_10px_28px_rgba(31,168,85,0.42)] hover:shadow-[0_14px_34px_rgba(31,168,85,0.55)] border-2 border-white/90 dark:border-[#181920] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] focus-visible:ring-offset-2"
         >
-          <motion.svg
+          <svg
             viewBox="0 0 32 32"
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
             className="w-7 h-7 sm:w-7.5 sm:h-7.5 drop-shadow-xs"
-            animate={
-              prefersReducedMotion
-                ? undefined
-                : {
-                    rotate: [0, -6, 6, -4, 4, 0],
-                    scale: [1, 1.04, 1],
-                  }
-            }
-            transition={{
-              duration: 3.4,
-              repeat: Infinity,
-              repeatDelay: 2.4,
-              ease: 'easeInOut',
-            }}
           >
             <path
               fillRule="evenodd"
@@ -120,7 +106,7 @@ export const FloatingWhatsAppButton: React.FC<FloatingWhatsAppButtonProps> = ({
               d="M21.97 18.92C21.64 18.75 20.03 17.96 19.73 17.85C19.43 17.74 19.21 17.68 18.99 18.01C18.77 18.34 18.14 19.08 17.95 19.3C17.76 19.52 17.57 19.55 17.24 19.38C16.91 19.21 15.86 18.87 14.62 17.76C13.65 16.9 13 15.83 12.81 15.5C12.62 15.17 12.79 14.99 12.95 14.83C13.1 14.68 13.28 14.45 13.45 14.26C13.62 14.07 13.67 13.93 13.78 13.71C13.89 13.49 13.84 13.3 13.75 13.13C13.67 12.97 13.01 11.35 12.74 10.69C12.47 10.05 12.2 10.14 12 10.13C11.81 10.12 11.59 10.12 11.37 10.12C11.15 10.12 10.79 10.2 10.49 10.53C10.19 10.86 9.34 11.65 9.34 13.27C9.34 14.89 10.52 16.46 10.68 16.68C10.85 16.9 13 20.22 16.31 21.65C17.1 21.99 17.71 22.19 18.19 22.34C18.98 22.59 19.7 22.56 20.27 22.47C20.9 22.38 22.22 21.68 22.49 20.91C22.77 20.14 22.77 19.48 22.68 19.34C22.6 19.2 22.38 19.11 22.05 18.95L21.97 18.92Z"
               fill="currentColor"
             />
-          </motion.svg>
+          </svg>
         </motion.a>
 
         {/* Clean Single-Line Hover Callout Label (Desktop / Hover only — zero permanent clutter) */}

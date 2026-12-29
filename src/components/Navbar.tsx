@@ -8,7 +8,6 @@ import {
 } from 'lucide-react';
 import { ViewTab, User } from '../types';
 import { ThemeToggle } from './ThemeToggle';
-import { motion } from 'motion/react';
 
 interface NavbarProps {
   currentTab: ViewTab;
@@ -129,7 +128,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       style={{
         paddingTop: 'max(env(safe-area-inset-top, 0px), 8px)',
       }}
-      className={`fixed top-0 left-0 right-0 z-50 w-full backdrop-blur-xl bg-white/95 dark:bg-[#0B0C10]/95 border-b text-gray-900 dark:text-white transition-all duration-200 supports-[backdrop-filter]:bg-white/90 supports-[backdrop-filter]:dark:bg-[#0B0C10]/90 ${
+      className={`fixed top-0 left-0 right-0 z-50 w-full backdrop-blur-xl bg-white/95 dark:bg-[#0B0C10]/95 border-b text-gray-900 dark:text-white transition-shadow duration-200 supports-[backdrop-filter]:bg-white/90 supports-[backdrop-filter]:dark:bg-[#0B0C10]/90 ${
         isScrolled
           ? 'shadow-md border-gray-300/80 dark:border-white/15'
           : 'shadow-xs border-gray-200/70 dark:border-white/10'
@@ -159,20 +158,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span className="text-lg sm:text-xl font-extrabold tracking-tight text-gray-900 dark:text-white whitespace-nowrap flex items-center">
               <span>HUTA</span>
               <span className="text-[#FF5A36] flex items-center">
-                <motion.span
-                  animate={{ y: [0, -7, 0] }}
-                  transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
-                  className="inline-block"
-                >
-                  .
-                </motion.span>
-                <motion.span
-                  animate={{ y: [0, -3, 0], opacity: [0.7, 1, 0.7] }}
-                  transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
-                  className="inline-block"
-                >
-                  lk
-                </motion.span>
+                <span>.</span>
+                <span>lk</span>
               </span>
             </span>
           </button>

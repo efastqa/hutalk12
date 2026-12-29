@@ -335,30 +335,14 @@ export const DualToneHeading: React.FC<DualToneHeadingProps> = ({
                 </motion.span>
               </AnimatePresence>
 
-              {/* Shimmer Light Sweep on Hover or Auto */}
-              <motion.span
-                animate={{
-                  x: ['-100%', '200%'],
-                }}
-                transition={{
-                  repeat: Infinity,
-                  duration: 4,
-                  ease: 'easeInOut',
-                  repeatDelay: 2,
-                }}
-                className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent skew-x-12 pointer-events-none"
-              />
+              {/* Static clean accent without continuous shimmer sweep */}
             </span>
           ) : animationType === 'typewriter' ? (
             <span
               className={`inline-flex items-center ${accentToneColor} font-black`}
             >
               <span>{typewriterText}</span>
-              <motion.span
-                animate={{ opacity: [1, 0, 1] }}
-                transition={{ duration: 0.8, repeat: Infinity }}
-                className="inline-block w-0.5 h-6 sm:h-8 md:h-10 ml-1 bg-current"
-              />
+              <span className="huta-caret inline-block w-0.5 h-6 sm:h-8 md:h-10 ml-1 bg-current" />
             </span>
           ) : animationType === 'shimmer' ? (
             <span
@@ -370,39 +354,13 @@ export const DualToneHeading: React.FC<DualToneHeadingProps> = ({
             </span>
           ) : animationType === 'wave' ? (
             <span className={`inline-flex ${accentToneColor} font-black`}>
-              {currentAccentWord.split('').map((char, i) => (
-                <motion.span
-                  key={`${char}-${i}`}
-                  animate={{
-                    y: isHovered ? [0, -6, 0] : [0, -3, 0],
-                  }}
-                  transition={{
-                    duration: 1.2,
-                    repeat: Infinity,
-                    delay: i * 0.06,
-                    ease: 'easeInOut',
-                  }}
-                  className="inline-block"
-                >
-                  {char === ' ' ? '\u00A0' : char}
-                </motion.span>
-              ))}
+              {currentAccentWord}
             </span>
           ) : (
-            /* Default pulse animation */
-            <motion.span
-              animate={{
-                scale: [1, 1.02, 1],
-              }}
-              transition={{
-                duration: 2.5,
-                repeat: Infinity,
-                ease: 'easeInOut',
-              }}
-              className={`inline-block ${accentToneColor} font-black`}
-            >
+            /* Steady crisp accent heading (no infinite scale pulse) */
+            <span className={`inline-block ${accentToneColor} font-black`}>
               {renderAccentContent(currentAccentWord)}
-            </motion.span>
+            </span>
           )}
         </span>
 

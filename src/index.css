@@ -73,3 +73,50 @@ html.dark ::-webkit-scrollbar-thumb:hover {
     padding-top: max(env(safe-area-inset-top, 24px), 24px);
   }
 }
+
+/* Smooth GPU-composited snowfall (zero React/layout jitter) */
+@keyframes huta-snowfall {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+  }
+  50% {
+    transform: translate3d(var(--snow-sway, 16px), 50vh, 0);
+  }
+  100% {
+    transform: translate3d(calc(var(--snow-sway, 16px) * -0.5), 110vh, 0);
+  }
+}
+
+.huta-snowflake {
+  position: absolute;
+  top: -12px;
+  left: var(--snow-left, 50%);
+  font-size: var(--snow-size, 8px);
+  opacity: var(--snow-opacity, 0.55);
+  will-change: transform;
+  animation: huta-snowfall var(--snow-duration, 14s) linear var(--snow-delay, 0s) infinite;
+}
+
+@keyframes huta-caret-blink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+.huta-caret {
+  animation: huta-caret-blink 1s step-end infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .huta-snowflake {
+    animation: none;
+    display: none;
+  }
+  .huta-caret {
+    animation: none;
+  }
+}
+
