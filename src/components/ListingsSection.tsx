@@ -178,6 +178,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
   const [visibleCount, setVisibleCount] = useState<number>(INITIAL_VISIBLE_COUNT);
   const [recentlyViewed, setRecentlyViewed] = useState<Listing[]>([]);
   const [isSearchSaved, setIsSearchSaved] = useState<boolean>(false);
+  const [activeTrendFilter, setActiveTrendFilter] = useState<'all' | 'verified' | 'featured'>('all');
 
   useEffect(() => {
     const syncSavedState = () => {
@@ -472,6 +473,9 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
         if (petCategoryFilter === 'supplies' && !/(food|cage|leash|collar|kennel|accessory|accessories)/.test(pHay)) return false;
       }
 
+      if (activeTrendFilter === 'verified' && !item.isVerifiedPro) return false;
+      if (activeTrendFilter === 'featured' && !item.isFeatured && !item.isVerifiedPro) return false;
+
       return true;
     });
   }, [
@@ -499,6 +503,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
     weddingServiceFilter,
     educationLevelFilter,
     petCategoryFilter,
+    activeTrendFilter,
   ]);
 
   const handleSwitchView = (mode: 'grid' | 'map') => {
@@ -1329,6 +1334,32 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
         </motion.div>
       )}
       </AnimatePresence>
+
+      {/* Modern Trending & Intent Bar */}
+      <div className="mb-4 flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar text-xs">
+        <span className="text-gray-500 dark:text-gray-400 font-bold shrink-0 flex items-center gap-1">
+          <Sparkles className="w-3.5 h-3.5 text-[#FF5A36]" />
+          <span>Trending & Intent:</span>
+        </span>
+        {[
+          { label: '🔥 All Active Deals', filter: 'all' },
+          { label: '⭐ Verified Pro Sellers', filter: 'verified' },
+          { label: '⚡ Top Featured Ads', filter: 'featured' },
+        ].map((pill, idx) => (
+          <button
+            key={idx}
+            type="button"
+            onClick={() => setActiveTrendFilter(pill.filter as any)}
+            className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer border ${
+              activeTrendFilter === pill.filter
+                ? 'bg-[#FF5A36] text-white border-[#FF5A36] shadow-xs'
+                : 'bg-white dark:bg-[#151822] text-gray-700 dark:text-gray-300 border-gray-200 dark:border-white/10 hover:border-[#FF5A36]/50'
+            }`}
+          >
+            {pill.label}
+          </button>
+        ))}
+      </div>
 
       {/* Section Header */}
       <motion.div
