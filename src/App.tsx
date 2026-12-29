@@ -1745,8 +1745,8 @@ export default function App() {
               onOpenHotNews={() => setCurrentTab('hot_news')}
             />
 
-            {/* Popular Districts Bar - Right above listings for fast local filtering */}
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-1 pb-1">
+            {/* Popular Districts Bar - Right above listings for fast local filtering (hidden on phone view) */}
+            <div className="hidden md:block max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-1 pb-1">
               <div className="bg-white/90 dark:bg-[#151822]/90 backdrop-blur-xl border border-gray-200/80 dark:border-white/10 rounded-2xl p-2.5 sm:p-3 shadow-sm dark:shadow-[0_8px_24px_rgba(0,0,0,0.35)] flex items-center gap-2 overflow-x-auto scrollbar-none text-xs transition-colors">
                 <span className="flex items-center gap-1.5 text-gray-800 dark:text-gray-200 font-black whitespace-nowrap shrink-0 px-2">
                   <MapPin className="w-3.5 h-3.5 text-[#FF5A36]" />

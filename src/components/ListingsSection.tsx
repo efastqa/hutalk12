@@ -602,8 +602,8 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
         </div>
       )}
 
-      {/* Streamlined Segmented Category Strip */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2.5 mb-4 scrollbar-none border-b border-gray-200/80 dark:border-[#2D303E]">
+      {/* Streamlined Segmented Category Strip (hidden on phone view) */}
+      <div className="hidden md:flex items-center gap-1.5 overflow-x-auto pb-2.5 mb-4 scrollbar-none border-b border-gray-200/80 dark:border-[#2D303E]">
         {[
           { id: 'All', label: 'All Ads' },
           { id: 'Vehicles', label: 'Vehicles' },
@@ -670,7 +670,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -6 }}
           transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-          className="mb-6 p-3.5 bg-gray-50/90 dark:bg-[#151822]/90 rounded-2xl border border-gray-200/90 dark:border-[#252836] space-y-2.5"
+          className="hidden md:block mb-6 p-3.5 bg-gray-50/90 dark:bg-[#151822]/90 rounded-2xl border border-gray-200/90 dark:border-[#252836] space-y-2.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold text-gray-800 dark:text-white flex items-center gap-1.5">
@@ -1335,8 +1335,8 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
       )}
       </AnimatePresence>
 
-      {/* Modern Trending & Intent Bar */}
-      <div className="mb-4 flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar text-xs">
+      {/* Modern Trending & Intent Bar (hidden on phone view) */}
+      <div className="hidden md:flex mb-4 items-center gap-2 overflow-x-auto pb-1 no-scrollbar text-xs">
         <span className="text-gray-500 dark:text-gray-400 font-bold shrink-0 flex items-center gap-1">
           <Sparkles className="w-3.5 h-3.5 text-[#FF5A36]" />
           <span>Trending & Intent:</span>

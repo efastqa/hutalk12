@@ -427,12 +427,12 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
                 </select>
               </div>
 
-              {/* Price Filter Toggle */}
+              {/* Price Filter Toggle (hidden on phone view, kept on tablet & web) */}
               <button
                 type="button"
                 onClick={() => setShowPriceFilters((prev) => !prev)}
                 aria-expanded={showPriceFilters}
-                className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-[13px] font-semibold border transition-colors cursor-pointer shrink-0 ${
+                className={`hidden md:inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-[13px] font-semibold border transition-colors cursor-pointer shrink-0 ${
                   showPriceFilters || minPrice || maxPrice
                     ? 'bg-orange-50 dark:bg-[#FF5A36]/15 text-[#FF5A36] border-[#FF5A36]/35'
                     : 'bg-gray-100/80 dark:bg-[#1E2230]/90 text-gray-700 dark:text-gray-200 border-gray-200/80 dark:border-white/10 hover:border-gray-300 dark:hover:border-white/20'
@@ -468,9 +468,9 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({
               )}
             </div>
 
-            {/* Expandable Price Range & Quick Presets */}
+            {/* Expandable Price Range & Quick Presets (hidden on phone view, kept on tablet & web) */}
             {showPriceFilters && (
-              <div className="pt-2 border-t border-gray-100 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-1">
+              <div className="hidden md:flex pt-2 border-t border-gray-100 dark:border-white/10 flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-1">
                 <div className="flex items-center gap-2 sm:w-64 shrink-0">
                   <span className="text-xs text-gray-500 dark:text-gray-400 font-semibold shrink-0">Rs</span>
                   <input

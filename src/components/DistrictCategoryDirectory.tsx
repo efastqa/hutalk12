@@ -309,7 +309,7 @@ export const DistrictCategorySeoBanner: React.FC<DistrictCategorySeoBannerProps>
       }`;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2">
+    <div className="hidden md:block max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2">
       <div className="bg-white dark:bg-[#151822] border border-gray-200/85 dark:border-[#252836] rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="space-y-1">
           <nav aria-label="SEO Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
