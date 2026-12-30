@@ -1869,21 +1869,25 @@ export const api = {
     if (!isFirestoreQuotaActive()) {
       try {
         const snap = await getDocs(collection(db, 'users'));
-        let exists = false;
+        let usernameExists = false;
+        let phoneExists = false;
         snap.forEach((d) => {
-          const u = d.data() as User;
-          if (
-            u.username.toLowerCase() === cleanUsername ||
-            (cleanPhone && u.phone && normalizeSriLankanPhone(u.phone) === cleanPhone)
-          ) {
-            exists = true;
+          const u = d.data() as Partial<User>;
+          if (typeof u?.username === 'string' && u.username.toLowerCase() === cleanUsername) {
+            usernameExists = true;
+          }
+          if (cleanPhone && u?.phone && normalizeSriLankanPhone(String(u.phone)) === cleanPhone) {
+            phoneExists = true;
           }
         });
-        if (exists) {
-          throw new Error('Username or mobile phone already registered.');
+        if (usernameExists) {
+          throw new Error('That username is already taken. Please choose another username.');
+        }
+        if (phoneExists) {
+          throw new Error('This mobile number is already registered. Please sign in with Mobile OTP instead.');
         }
       } catch (e: unknown) {
-        if (e instanceof Error && e.message.includes('already registered')) throw e;
+        if (e instanceof Error && (e.message.includes('already taken') || e.message.includes('already registered'))) throw e;
         recordFirestoreError(e);
       }
     }
@@ -1891,12 +1895,18 @@ export const api = {
     const existingStandalone = getStandaloneUsers();
     if (
       existingStandalone.some(
-        (u) =>
-          u.username.toLowerCase() === cleanUsername ||
-          (cleanPhone && u.phone && normalizeSriLankanPhone(u.phone) === cleanPhone)
+        (u) => typeof u?.username === 'string' && u.username.toLowerCase() === cleanUsername
       )
     ) {
-      throw new Error('Username or mobile phone already registered.');
+      throw new Error('That username is already taken. Please choose another username.');
+    }
+    if (
+      cleanPhone &&
+      existingStandalone.some(
+        (u) => u?.phone && normalizeSriLankanPhone(String(u.phone)) === cleanPhone
+      )
+    ) {
+      throw new Error('This mobile number is already registered. Please sign in with Mobile OTP instead.');
     }
 
     const newUser: User = {
@@ -1904,7 +1914,7 @@ export const api = {
       username: cleanUsername,
       fullname: data.fullname ? String(data.fullname).trim() : cleanUsername,
       email: data.email ? String(data.email).trim() : `${cleanUsername}@huta.lk`,
-      phone: cleanPhone,
+      ...(cleanPhone ? { phone: cleanPhone } : {}),
       password: String(data.password),
       securityQuestion: String(data.securityQuestion),
       securityAnswer: String(data.securityAnswer).trim().toLowerCase(),

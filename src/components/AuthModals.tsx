@@ -81,6 +81,7 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
     if (initialMode) {
       setIsLoginMode(initialMode === 'login');
     }
+    setAuthFormError('');
   }, [initialMode, isUserAuthOpen]);
 
   // Mobile OTP State
@@ -102,6 +103,7 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
   const [authSecurityAnswer, setAuthSecurityAnswer] = useState('');
   const [isAuthSubmitting, setIsAuthSubmitting] = useState(false);
   const [showAuthPassword, setShowAuthPassword] = useState(false);
+  const [authFormError, setAuthFormError] = useState('');
 
   // When targetListingForEdit changes, focus OTP on the ad's contact phone
   useEffect(() => {
@@ -322,6 +324,7 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
   // Standard User ID / Password Submit
   const handleUserAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setAuthFormError('');
     setIsAuthSubmitting(true);
 
     try {
@@ -348,16 +351,41 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
           onToast(`Welcome back, ${user.fullname || user.username}!`, 'success');
         }
       } else {
+        const cleanUser = authUsername.trim();
+        const phoneDigits = authPhone.replace(/[^0-9]/g, '');
+        if (cleanUser.length < 3) {
+          const msg = 'Username must be at least 3 characters.';
+          setAuthFormError(msg);
+          onToast(msg, 'error');
+          setIsAuthSubmitting(false);
+          return;
+        }
+        if (phoneDigits.length < 9) {
+          const msg = 'Please enter a valid Sri Lankan mobile number (e.g. 077 123 4567).';
+          setAuthFormError(msg);
+          onToast(msg, 'error');
+          setIsAuthSubmitting(false);
+          return;
+        }
         if (authPassword.length < 6) {
-          onToast('Password must be at least 6 characters.', 'error');
+          const msg = 'Password must be at least 6 characters.';
+          setAuthFormError(msg);
+          onToast(msg, 'error');
+          setIsAuthSubmitting(false);
+          return;
+        }
+        if (!authSecurityAnswer.trim()) {
+          const msg = 'Please enter an answer to your security question.';
+          setAuthFormError(msg);
+          onToast(msg, 'error');
           setIsAuthSubmitting(false);
           return;
         }
         const user = await api.userRegister({
-          username: authUsername.trim(),
-          fullname: authFullname.trim() || authUsername.trim(),
+          username: cleanUser,
+          fullname: authFullname.trim() || cleanUser,
           email: authEmail.trim(),
-          phone: authPhone.trim() || undefined,
+          phone: authPhone.trim(),
           password: authPassword,
           securityQuestion: authSecurityQuestion,
           securityAnswer: authSecurityAnswer.trim(),
@@ -365,6 +393,8 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
         onUserAuthSuccess(user);
         onCloseUserAuth();
         setAuthPassword('');
+        setAuthSecurityAnswer('');
+        setAuthFormError('');
         if (targetListingForEdit && onTargetListingVerified) {
           onTargetListingVerified(targetListingForEdit);
           onToast('Account created! Opening your advertisement for editing.', 'success');
@@ -374,6 +404,7 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Authentication failed';
+      setAuthFormError(msg);
       onToast(msg, 'error');
     } finally {
       setIsAuthSubmitting(false);
@@ -822,11 +853,11 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
       {/* 2. User Login & Register Modal */}
       {isUserAuthOpen && !isForgotModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in"
           onClick={onCloseUserAuth}
         >
           <div
-            className="bg-white dark:bg-[#151822] text-gray-900 dark:text-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl relative border border-gray-100 dark:border-[#252836] animate-in zoom-in-95 transition-colors"
+            className="bg-white dark:bg-[#151822] text-gray-900 dark:text-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto my-auto p-5 sm:p-6 shadow-2xl relative border border-gray-100 dark:border-[#252836] animate-in zoom-in-95 transition-colors"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-[#252836]">
@@ -1193,11 +1224,18 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
               </form>
             ) : (
               /* User ID / Password Login OR Registration Form */
-              <form onSubmit={handleUserAuthSubmit} className="mt-4 space-y-3.5">
+              <form onSubmit={handleUserAuthSubmit} className="mt-4 space-y-3">
+                {authFormError && (
+                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-500/40 text-xs font-semibold text-rose-700 dark:text-rose-200 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                    <span>{authFormError}</span>
+                  </div>
+                )}
+
                 {/* If Register: Full Name */}
                 {!isLoginMode && (
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                       Full Name
                     </label>
                     <input
@@ -1205,14 +1243,14 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
                       value={authFullname}
                       onChange={(e) => setAuthFullname(e.target.value)}
                       placeholder="e.g. Kasun Perera"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:border-[#FF5A36] outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-[#2D3142] bg-white dark:bg-[#1C2030] text-gray-900 dark:text-white placeholder:text-gray-400 text-sm focus:border-[#FF5A36] outline-none"
                     />
                   </div>
                 )}
 
                 {/* Username / User ID / Mobile */}
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                     {isLoginMode ? (
                       <>
                         User ID, Mobile Phone, or Username <span className="text-[#FF5A36]">*</span>
@@ -1227,13 +1265,16 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
                     type="text"
                     required
                     value={authUsername}
-                    onChange={(e) => setAuthUsername(e.target.value)}
+                    onChange={(e) => {
+                      setAuthUsername(e.target.value);
+                      if (authFormError) setAuthFormError('');
+                    }}
                     placeholder={
                       isLoginMode
                         ? 'e.g. user_..., 0771234567, or username'
                         : 'Choose unique username'
                     }
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:border-[#FF5A36] outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-[#2D3142] bg-white dark:bg-[#1C2030] text-gray-900 dark:text-white placeholder:text-gray-400 text-sm focus:border-[#FF5A36] outline-none"
                   />
                   {isLoginMode && (
                     <p className="text-[11px] text-gray-400 mt-1">
@@ -1245,15 +1286,19 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
                 {/* If Register: Mobile Phone */}
                 {!isLoginMode && (
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                       Mobile Number <span className="text-[#FF5A36]">*</span>
                     </label>
                     <input
                       type="tel"
+                      required
                       value={authPhone}
-                      onChange={(e) => setAuthPhone(e.target.value)}
+                      onChange={(e) => {
+                        setAuthPhone(e.target.value);
+                        if (authFormError) setAuthFormError('');
+                      }}
                       placeholder="077 123 4567"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:border-[#FF5A36] outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-[#2D3142] bg-white dark:bg-[#1C2030] text-gray-900 dark:text-white placeholder:text-gray-400 text-sm focus:border-[#FF5A36] outline-none"
                     />
                     <p className="text-[11px] text-gray-400 mt-1">
                       Connects all ads you post to your dashboard and enables fast Mobile OTP login.
@@ -1264,7 +1309,7 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
                 {/* If Register: Email */}
                 {!isLoginMode && (
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                       Email Address <span className="text-gray-400 font-normal">(Optional)</span>
                     </label>
                     <input
@@ -1272,7 +1317,7 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
                       value={authEmail}
                       onChange={(e) => setAuthEmail(e.target.value)}
                       placeholder="kasun@example.lk"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:border-[#FF5A36] outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-[#2D3142] bg-white dark:bg-[#1C2030] text-gray-900 dark:text-white placeholder:text-gray-400 text-sm focus:border-[#FF5A36] outline-none"
                     />
                   </div>
                 )}
@@ -1280,7 +1325,7 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
                 {/* Password */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
+                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                       {isLoginMode ? 'Your Private Password' : 'Password'} <span className="text-[#FF5A36]">*</span>
                     </label>
                     {isLoginMode && (
@@ -1298,14 +1343,17 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
                       type={showAuthPassword ? 'text' : 'password'}
                       required
                       value={authPassword}
-                      onChange={(e) => setAuthPassword(e.target.value)}
+                      onChange={(e) => {
+                        setAuthPassword(e.target.value);
+                        if (authFormError) setAuthFormError('');
+                      }}
                       placeholder={isLoginMode ? 'Enter your private password' : 'Minimum 6 characters'}
-                      className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-gray-300 text-sm focus:border-[#FF5A36] outline-none"
+                      className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-gray-300 dark:border-[#2D3142] bg-white dark:bg-[#1C2030] text-gray-900 dark:text-white placeholder:text-gray-400 text-sm focus:border-[#FF5A36] outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => setShowAuthPassword(!showAuthPassword)}
-                      className="absolute right-3 top-2.5 p-0.5 text-gray-400 hover:text-gray-700 transition-colors cursor-pointer"
+                      className="absolute right-3 top-2.5 p-0.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors cursor-pointer"
                       title={showAuthPassword ? 'Hide password' : 'Show password'}
                     >
                       {showAuthPassword ? (
@@ -1321,13 +1369,13 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
                 {!isLoginMode && (
                   <>
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+                      <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                         Security Question (for recovery) <span className="text-[#FF5A36]">*</span>
                       </label>
                       <select
                         value={authSecurityQuestion}
                         onChange={(e) => setAuthSecurityQuestion(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:border-[#FF5A36] outline-none bg-white cursor-pointer"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-[#2D3142] text-sm focus:border-[#FF5A36] outline-none bg-white dark:bg-[#1C2030] text-gray-900 dark:text-white cursor-pointer"
                       >
                         <option value="pet">What is your pet's name?</option>
                         <option value="mother">What is your mother's maiden name?</option>
@@ -1337,16 +1385,19 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+                      <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                         Security Answer <span className="text-[#FF5A36]">*</span>
                       </label>
                       <input
                         type="text"
                         required
                         value={authSecurityAnswer}
-                        onChange={(e) => setAuthSecurityAnswer(e.target.value)}
+                        onChange={(e) => {
+                          setAuthSecurityAnswer(e.target.value);
+                          if (authFormError) setAuthFormError('');
+                        }}
                         placeholder="Your secret answer..."
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:border-[#FF5A36] outline-none"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-[#2D3142] bg-white dark:bg-[#1C2030] text-gray-900 dark:text-white placeholder:text-gray-400 text-sm focus:border-[#FF5A36] outline-none"
                       />
                     </div>
                   </>
@@ -1355,7 +1406,7 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
                 <button
                   type="submit"
                   disabled={isAuthSubmitting}
-                  className="w-full bg-[#FF5A36] hover:bg-[#E04826] text-white font-bold py-3 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 mt-2 cursor-pointer"
+                  className="w-full bg-[#FF5A36] hover:bg-[#E04826] text-white font-bold py-3 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 mt-2 cursor-pointer disabled:opacity-60"
                 >
                   {isAuthSubmitting ? (
                     <>
@@ -1376,16 +1427,17 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
             )}
 
             {!isUser2FARequired && (
-              <div className="text-center pt-3 border-t border-gray-100 mt-4 space-y-2">
+              <div className="text-center pt-3 border-t border-gray-100 dark:border-[#252836] mt-4 space-y-2">
                 <button
                   type="button"
                   onClick={() => {
+                    setAuthFormError('');
                     setIsLoginMode(!isLoginMode);
                     if (!isLoginMode) {
                       setLoginMethod('otp');
                     }
                   }}
-                  className="text-xs text-gray-600 hover:text-gray-900 font-semibold cursor-pointer"
+                  className="text-xs text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white font-semibold cursor-pointer"
                 >
                   {isLoginMode ? (
                     <span>

@@ -4914,25 +4914,39 @@ async function startServer() {
 
   // User register
   app.post('/api/auth/register', (req, res) => {
-    const { username, fullname, email, phone, password, securityQuestion, securityAnswer } = req.body;
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const { username, fullname, email, phone, password, securityQuestion, securityAnswer } = body;
 
     if (!username || !password || !securityQuestion || !securityAnswer) {
-      return res.status(400).json({ error: 'Username, password, and security question are required.' });
+      return res.status(400).json({ error: 'Username, password, security question, and answer are required.' });
     }
 
-    if (password.length < 6) {
+    if (String(password).length < 6) {
       return res.status(400).json({ error: 'Password must be at least 6 characters.' });
     }
 
     const cleanUsername = String(username).trim().toLowerCase();
-    const cleanPhone = phone ? normalizeSriLankanPhone(String(phone)) : undefined;
+    if (cleanUsername.length < 3) {
+      return res.status(400).json({ error: 'Username must be at least 3 characters.' });
+    }
 
-    const existing = usersCache.find(u =>
-      u.username.toLowerCase() === cleanUsername ||
-      (cleanPhone && u.phone && normalizeSriLankanPhone(u.phone) === cleanPhone)
+    const rawPhoneDigits = phone ? String(phone).replace(/[^0-9]/g, '') : '';
+    const cleanPhone = rawPhoneDigits.length >= 9 ? normalizeSriLankanPhone(String(phone)) : undefined;
+
+    const existingUsername = usersCache.find(
+      (u) => typeof u?.username === 'string' && u.username.toLowerCase() === cleanUsername
     );
-    if (existing) {
-      return res.status(409).json({ error: 'Username or mobile phone already registered.' });
+    if (existingUsername) {
+      return res.status(409).json({ error: 'That username is already taken. Please choose another username.' });
+    }
+
+    if (cleanPhone) {
+      const existingPhone = usersCache.find(
+        (u) => u?.phone && normalizeSriLankanPhone(String(u.phone)) === cleanPhone
+      );
+      if (existingPhone) {
+        return res.status(409).json({ error: 'This mobile number is already registered. Please sign in with Mobile OTP instead.' });
+      }
     }
 
     const newUser: User = {
@@ -4940,7 +4954,7 @@ async function startServer() {
       username: cleanUsername,
       fullname: fullname ? String(fullname).trim() : cleanUsername,
       email: email ? String(email).trim() : `${cleanUsername}@huta.lk`,
-      phone: cleanPhone,
+      ...(cleanPhone ? { phone: cleanPhone } : {}),
       password: String(password),
       securityQuestion: String(securityQuestion),
       securityAnswer: String(securityAnswer).trim().toLowerCase(),
