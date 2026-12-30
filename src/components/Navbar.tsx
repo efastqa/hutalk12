@@ -134,6 +134,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           : 'shadow-xs border-gray-200/70 dark:border-white/10'
       }`}
     >
+      <div className="w-full h-0.5 bg-gradient-to-r from-[#FF5A36] via-amber-500 to-[#FF7A59]" />
       {/* Main Brand & Actions Header */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-4 lg:gap-8">
         {/* Zone 1: Brand Lockup & District Filter */}

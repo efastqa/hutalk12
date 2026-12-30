@@ -277,7 +277,9 @@ export const Footer: React.FC<FooterProps> = ({
         </div>
 
         {/* Social Channels Section */}
-        <div className="py-6 sm:py-7 border-b border-gray-200 dark:border-white/10 flex flex-col md:flex-row items-center justify-between gap-5">
+        <div className="py-6 sm:py-7 border-b border-gray-200 dark:border-white/10 relative">
+          <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-[#FF5A36]/30 to-transparent" />
+          <div className="flex flex-col md:flex-row items-center justify-between gap-5">
           <div className="text-center md:text-left">
             <span className="block text-xs font-semibold tracking-wider uppercase text-[#FF5A36] mb-1">
               Connect &amp; Follow
@@ -368,6 +370,7 @@ export const Footer: React.FC<FooterProps> = ({
             </a>
           </div>
         </div>
+      </div>
 
         {/* Policy Links Row */}
         <div className="pt-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">

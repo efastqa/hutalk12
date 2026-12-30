@@ -41,6 +41,7 @@ import {
 import { formatLKR } from './ListingsSection';
 import { downloadImage } from '../utils/downloadHelper';
 import { isImagePixelWatermarked } from '../utils/watermark';
+import { isListingOwnedByUser } from '../utils/ownership';
 import { ReviewForm } from './ReviewForm';
 import { ReviewList } from './ReviewList';
 import { ReportModal } from './ReportModal';
@@ -269,32 +270,11 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
     }
   };
 
-  const normalizePhone = (raw?: string): string => {
-    if (!raw) return '';
-    const digits = raw.replace(/[^0-9]/g, '');
-    if (digits.startsWith('94') && digits.length >= 11) return '0' + digits.substring(2);
-    if (digits.length === 9) return '0' + digits;
-    return digits;
-  };
-
-  const userPhone = currentUser?.phone ? normalizePhone(currentUser.phone) : '';
-  const userUsernamePhone = currentUser?.username ? normalizePhone(currentUser.username) : '';
-  const adPhone = normalizePhone(listing.phone);
-
-  const guestAdIds = api.getGuestListingIds();
-  const isGuestAuthor = guestAdIds.includes(listing.id);
-
-  const isOwner = Boolean(
-    isGuestAuthor ||
-      (currentUser &&
-        (listing.userId === currentUser.id ||
-          (userPhone && adPhone && userPhone === adPhone) ||
-          (userUsernamePhone && adPhone && userUsernamePhone === adPhone)))
-  );
+  const isOwner = isListingOwnedByUser(listing, currentUser);
   const canManage = isOwner || isAdminLoggedIn;
 
   const handleUpdateAvailability = async (newStatus: 'available' | 'reserved' | 'sold') => {
-    if (!listing || isUpdatingAvailability) return;
+    if (!listing || !canManage || isUpdatingAvailability) return;
     setIsUpdatingAvailability(true);
     try {
       await api.updateAvailabilityStatus(listing.id, newStatus);
@@ -1613,11 +1593,11 @@ export const AdDetailModal: React.FC<AdDetailModalProps> = ({
                         Status: {listing.status}
                       </span>
                     </div>
-                  ) : isGuestAuthor && !currentUser ? (
+                  ) : isOwner ? (
                     <div className="text-[11px] font-bold text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/30 px-3 py-2 rounded-xl flex items-center justify-between">
                       <span className="flex items-center gap-1.5">
                         <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                        <span>Your Ad (Posted from this device)</span>
+                        <span>Your Ad</span>
                       </span>
                       <span className="text-[10px] bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.5 rounded font-black">
                         OWNER

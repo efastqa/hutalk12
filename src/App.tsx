@@ -38,6 +38,7 @@ import {
   applyClientSeoMeta,
   ParsedSeoRoute,
 } from './utils/seo';
+import { isListingOwnedByUser, isLegacyUnownedListing } from './utils/ownership';
 import { MapPin, Sparkles, PlusCircle, Calendar, MessageSquarePlus, ChevronLeft, ChevronRight } from 'lucide-react';
 
 // Lazy-loaded Secondary Pages & Heavy Modals for Fast First Paint
@@ -562,10 +563,10 @@ export default function App() {
             const prevStatus = prevMap.get(item.id);
             const currentStatus = item.status || 'approved';
 
-            // 1. User's or guest's ad moved from pending -> approved
+            // 1. User's or legacy guest's ad moved from pending -> approved
             const isOwner =
-              guestIds.has(item.id) ||
-              (user && item.userId && item.userId === user.id);
+              isListingOwnedByUser(item, user) ||
+              (!user && isLegacyUnownedListing(item) && guestIds.has(item.id));
 
             if (prefs.adApprovals && isOwner && prevStatus === 'pending' && currentStatus === 'approved') {
               const title = 'Your ad is now live!';
@@ -922,8 +923,8 @@ export default function App() {
     result = result.filter(
       (item) =>
         item.status === 'approved' ||
-        (currentUser && item.userId === currentUser.id) ||
-        guestIds.includes(item.id)
+        isListingOwnedByUser(item, currentUser) ||
+        (!currentUser && isLegacyUnownedListing(item) && guestIds.includes(item.id))
     );
 
     // Category Filter
@@ -1411,7 +1412,6 @@ export default function App() {
           ...adData,
           userId: currentUser ? currentUser.id : 'guest',
         });
-        api.addGuestListingId(created.id);
         setListings((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
 
         if (created.status === 'approved') {
@@ -1550,13 +1550,17 @@ export default function App() {
       return;
     }
 
-    // If login was initiated to edit a specific ad:
+    // If login was initiated to edit a specific ad, verify ownership first
     if (targetListingForEdit) {
       const adToEdit = targetListingForEdit;
       setTargetListingForEdit(null);
       setIsUserAuthOpen(false);
-      handleEditListing(adToEdit);
-      showToast(`Ad editing mode enabled for "${adToEdit.title.substring(0, 24)}..."`, 'info');
+      if (isAdminLoggedIn || isListingOwnedByUser(adToEdit, user)) {
+        handleEditListing(adToEdit);
+        showToast(`Ad editing mode enabled for "${adToEdit.title.substring(0, 24)}..."`, 'info');
+      } else {
+        showToast('Only the account that posted this advertisement can edit or manage it.', 'error');
+      }
     }
   };
 
@@ -1619,25 +1623,10 @@ export default function App() {
     showToast(shareUrl, 'info');
   };
 
-  // Compute number of ads belonging to current user or posted from this device
-  const normalizeDigits = (raw?: string): string => {
-    if (!raw) return '';
-    const digits = raw.replace(/[^0-9]/g, '');
-    if (digits.startsWith('94') && digits.length >= 11) return '0' + digits.substring(2);
-    if (digits.length === 9) return '0' + digits;
-    return digits;
-  };
-  const activeUserPhone = currentUser?.phone ? normalizeDigits(currentUser.phone) : '';
-  const guestAdIds = api.getGuestListingIds();
-  const myAdsCount = listings.filter((l) => {
-    if (guestAdIds.includes(l.id)) return true;
-    if (currentUser) {
-      if (l.userId === currentUser.id) return true;
-      const adPhone = normalizeDigits(l.phone);
-      if (activeUserPhone && adPhone === activeUserPhone) return true;
-    }
-    return false;
-  }).length;
+  // Compute number of ads belonging to the currently signed-in user
+  const myAdsCount = currentUser
+    ? listings.filter((l) => isListingOwnedByUser(l, currentUser)).length
+    : 0;
 
   return (
     <MotionConfig reducedMotion="user">

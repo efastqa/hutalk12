@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import { formatLKR } from './ListingsSection';
 import { api } from '../services/api';
+import { isListingOwnedByUser, isLegacyUnownedListing } from '../utils/ownership';
 import { ThemeToggle } from './ThemeToggle';
 
 interface UserDashboardProps {
@@ -199,26 +200,8 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
     onToast?.('Recovery codes downloaded as text file.', 'success');
   };
 
-  // Helper to normalize phone numbers
-  const normalizePhone = (raw?: string): string => {
-    if (!raw) return '';
-    const digits = raw.replace(/[^0-9]/g, '');
-    if (digits.startsWith('94') && digits.length >= 11) return '0' + digits.substring(2);
-    if (digits.length === 9) return '0' + digits;
-    return digits;
-  };
-
-  const userPhone = currentUser?.phone ? normalizePhone(currentUser.phone) : '';
-  const userUsernamePhone = currentUser?.username ? normalizePhone(currentUser.username) : '';
-
   const myAds = currentUser
-    ? listings.filter((l) => {
-        if (l.userId === currentUser.id) return true;
-        const adPhone = normalizePhone(l.phone);
-        if (userPhone && adPhone === userPhone) return true;
-        if (userUsernamePhone && adPhone === userUsernamePhone) return true;
-        return false;
-      })
+    ? listings.filter((l) => isListingOwnedByUser(l, currentUser))
     : [];
   const pendingAds = myAds.filter((l) => l.status === 'pending');
   const approvedAds = myAds.filter((l) => l.status === 'approved');
@@ -228,7 +211,9 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
   // If user is a Guest (not logged in)
   if (!currentUser) {
     const guestListingIds = api.getGuestListingIds();
-    const guestAds = listings.filter((l) => guestListingIds.includes(l.id));
+    const guestAds = listings.filter(
+      (l) => isLegacyUnownedListing(l) && guestListingIds.includes(l.id)
+    );
 
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-in fade-in duration-300">
