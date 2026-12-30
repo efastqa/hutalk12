@@ -258,6 +258,7 @@ export default function App() {
   const [targetListingForEdit, setTargetListingForEdit] = useState<Listing | null>(null);
   const [isAdminLoginOpen, setIsAdminLoginOpen] = useState<boolean>(false);
   const [isUserAuthOpen, setIsUserAuthOpen] = useState<boolean>(false);
+  const [pendingPostAdAfterAuth, setPendingPostAdAfterAuth] = useState<boolean>(false);
   const [userAuthInitialMode, setUserAuthInitialMode] = useState<'login' | 'register'>('login');
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState<boolean>(false);
   const [isAppStoreOpen, setIsAppStoreOpen] = useState<boolean>(false);
@@ -1327,6 +1328,13 @@ export default function App() {
 
   // Post / Edit Ad (Opens Modern Quick Create Menu for new ads; opens Edit Modal directly for edits)
   const handleOpenPostAd = () => {
+    if (!currentUser && !isAdminLoggedIn) {
+      setPendingPostAdAfterAuth(true);
+      setUserAuthInitialMode('login');
+      setIsUserAuthOpen(true);
+      showToast('Please sign in to your customer account before posting an advertisement.', 'info');
+      return;
+    }
     setEditingListing(null);
     setQuickCreateCategory(undefined);
     setIsQuickCreateOpen(true);
@@ -1530,6 +1538,17 @@ export default function App() {
     showToast(`Logged in as ${user.fullname || user.username}`, 'success');
     // Refresh listings to reflect claimed ownership
     fetchListings();
+
+    // If login was initiated to post an ad:
+    if (pendingPostAdAfterAuth) {
+      setPendingPostAdAfterAuth(false);
+      setIsUserAuthOpen(false);
+      setEditingListing(null);
+      setQuickCreateCategory(undefined);
+      setIsQuickCreateOpen(true);
+      showToast('Login successful! You can now post your ad.', 'success');
+      return;
+    }
 
     // If login was initiated to edit a specific ad:
     if (targetListingForEdit) {
@@ -2464,6 +2483,7 @@ export default function App() {
           onCloseUserAuth={() => {
             setIsUserAuthOpen(false);
             setTargetListingForEdit(null);
+            setPendingPostAdAfterAuth(false);
           }}
           onUserAuthSuccess={handleUserAuthSuccess}
           onOpenUserAuth={(mode) => {
