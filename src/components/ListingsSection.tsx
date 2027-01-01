@@ -83,6 +83,7 @@ interface ListingsSectionProps {
   onClearLocation?: () => void;
   verifiedOnly?: boolean;
   onToggleVerifiedOnly?: () => void;
+  inSidebarLayout?: boolean;
 }
 
 export function formatLKR(amount: number): string {
@@ -137,6 +138,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
   onClearLocation,
   verifiedOnly = false,
   onToggleVerifiedOnly,
+  inSidebarLayout = false,
 }) => {
   const [localViewMode, setLocalViewMode] = useState<'grid' | 'map'>(viewMode || 'grid');
   const currentViewMode = viewMode !== undefined ? viewMode : localViewMode;
@@ -522,7 +524,14 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
   };
 
   return (
-    <section id="marketplace-listings" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-8 scroll-mt-20">
+    <section
+      id="marketplace-listings"
+      className={
+        inSidebarLayout
+          ? 'w-full min-w-0 scroll-mt-24'
+          : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-8 scroll-mt-20'
+      }
+    >
       {/* Smart Active Filters Bar with Results Counter & Dismissible Chips */}
       <ActiveFiltersBar
         totalCount={displayListings.length}
@@ -541,15 +550,12 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
         hasActiveFilters={hasActiveFilters}
       />
 
-      {/* Recently Viewed History Strip */}
+      {/* Recently Viewed History Shelf (Open Editorial Style) */}
       {recentlyViewed.length > 0 && currentCategory === 'All' && !searchTerm && !selectedDistrict && (
-        <div className="mb-5 p-3.5 sm:p-4 rounded-2xl bg-gray-50/90 dark:bg-[#151822]/90 border border-gray-200/90 dark:border-[#252836]">
+        <div className="mb-6 pb-5 border-b border-slate-200/70 dark:border-white/8">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-xs sm:text-sm font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
-              <span className="w-6 h-6 rounded-lg bg-orange-100 dark:bg-orange-950/50 text-[#FF5A36] flex items-center justify-center text-xs">
-                🕒
-              </span>
-              <span>Recently viewed</span>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">
+              Recently viewed
             </h3>
             <button
               type="button"
@@ -557,20 +563,20 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                 localStorage.removeItem('huta_recently_viewed');
                 setRecentlyViewed([]);
               }}
-              className="text-[11px] font-bold text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer"
+              className="text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer transition-colors"
             >
-              Clear History
+              Clear history
             </button>
           </div>
 
-          <div className="flex items-center gap-2.5 overflow-x-auto pb-1 scrollbar-none">
+          <div className="flex items-stretch gap-3 overflow-x-auto pb-1 scrollbar-none">
             {recentlyViewed.map((item) => (
               <div
                 key={`recent-${item.id}`}
                 onClick={() => onSelectListing(item)}
-                className="group shrink-0 w-36 sm:w-44 bg-white dark:bg-[#1C1F2B] rounded-xl border border-gray-200 dark:border-[#2E3244] overflow-hidden shadow-xs hover:shadow-md hover:border-[#FF5A36] transition-all cursor-pointer flex flex-col"
+                className="group shrink-0 w-40 sm:w-48 cursor-pointer flex flex-col gap-2"
               >
-                <div className="relative w-full aspect-[4/3] bg-gray-100 dark:bg-[#101218] overflow-hidden">
+                <div className="relative w-full aspect-[4/3] rounded-xl bg-slate-100 dark:bg-[#151822] overflow-hidden ring-1 ring-slate-200/70 dark:ring-white/8 group-hover:ring-[#FF5A36]/50 transition-all">
                   <img
                     src={item.image || '/assets/hero_light_bg.jpg'}
                     alt={item.title}
@@ -585,15 +591,17 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                     </div>
                   )}
                 </div>
-                <div className="p-2 flex flex-col justify-between flex-1">
-                  <h4 className="text-[11px] font-bold text-gray-900 dark:text-white line-clamp-1 group-hover:text-[#FF5A36] transition-colors">
+                <div className="min-w-0">
+                  <h4 className="text-xs font-semibold text-slate-900 dark:text-white line-clamp-1 group-hover:text-[#FF5A36] transition-colors">
                     {item.title}
                   </h4>
-                  <div className="mt-0.5 text-xs font-black text-[#FF5A36]">
-                    {item.price > 0 ? formatLKR(item.price) : 'Free / Quote'}
-                  </div>
-                  <div className="text-[10px] text-gray-400 dark:text-gray-500 truncate mt-0.5">
-                    {item.location}
+                  <div className="mt-0.5 flex items-center justify-between gap-2 text-xs tabular-nums">
+                    <span className="font-bold text-slate-900 dark:text-white truncate">
+                      {item.price > 0 ? formatLKR(item.price) : 'Quote'}
+                    </span>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                      {item.location}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -602,8 +610,8 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
         </div>
       )}
 
-      {/* Streamlined Segmented Category Strip (hidden on phone view) */}
-      <div className="hidden md:flex items-center gap-1.5 overflow-x-auto pb-2.5 mb-4 scrollbar-none border-b border-gray-200/80 dark:border-[#2D303E]">
+      {/* Clean Underline Category Strip (hidden when left sidebar layout handles categories on desktop) */}
+      <div className={`${inSidebarLayout ? 'hidden md:flex lg:hidden' : 'hidden md:flex'} items-center gap-5 overflow-x-auto mb-5 scrollbar-none border-b border-slate-200/80 dark:border-white/8`}>
         {[
           { id: 'All', label: 'All Ads' },
           { id: 'Vehicles', label: 'Vehicles' },
@@ -629,20 +637,20 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
               key={cat.id}
               type="button"
               onClick={() => onSelectCategory && onSelectCategory(cat.id)}
-              className={`relative px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+              className={`relative pb-3 text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 isActive
-                  ? 'text-white'
-                  : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#1E2230] hover:text-gray-900 dark:hover:text-white'
+                  ? 'text-[#FF5A36]'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
+              <span>{cat.label}</span>
               {isActive && (
                 <motion.span
-                  layoutId="listings-category-tab-pill"
-                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute inset-0 bg-[#FF5A36] rounded-xl shadow-xs -z-0"
+                  layoutId="listings-category-tab-underline"
+                  transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                  className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#FF5A36] rounded-full"
                 />
               )}
-              <span className="relative z-10">{cat.label}</span>
             </button>
           );
         })}
@@ -1335,172 +1343,144 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
       )}
       </AnimatePresence>
 
-      {/* Modern Trending & Intent Bar (hidden on phone view) */}
-      <div className="hidden md:flex mb-4 items-center gap-2 overflow-x-auto pb-1 no-scrollbar text-xs">
-        <span className="text-gray-500 dark:text-gray-400 font-bold shrink-0 flex items-center gap-1">
-          <Sparkles className="w-3.5 h-3.5 text-[#FF5A36]" />
-          <span>Trending & Intent:</span>
-        </span>
-        {[
-          { label: '🔥 All Active Deals', filter: 'all' },
-          { label: '⭐ Verified Pro Sellers', filter: 'verified' },
-          { label: '⚡ Top Featured Ads', filter: 'featured' },
-        ].map((pill, idx) => (
-          <button
-            key={idx}
-            type="button"
-            onClick={() => setActiveTrendFilter(pill.filter as any)}
-            className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer border ${
-              activeTrendFilter === pill.filter
-                ? 'bg-[#FF5A36] text-white border-[#FF5A36] shadow-xs'
-                : 'bg-white dark:bg-[#151822] text-gray-700 dark:text-gray-300 border-gray-200 dark:border-white/10 hover:border-[#FF5A36]/50'
-            }`}
-          >
-            {pill.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Section Header */}
-      <motion.div
-        initial={{ opacity: 0, y: -5 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-        className="flex flex-wrap items-center justify-between gap-4 mb-6 pb-3 border-b border-gray-200 dark:border-[#2D303E]"
-      >
-        <div>
-          {currentCategory && currentCategory !== 'All' && (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#FF5A36]/10 text-[#FF5A36] text-xs font-semibold border border-[#FF5A36]/25 mb-1.5">
-              <span>Category: {currentCategory}</span>
-              <button
-                type="button"
-                onClick={() => onSelectCategory && onSelectCategory('All')}
-                className="ml-1 text-[#FF5A36] hover:text-[#111217] dark:hover:text-white transition-colors cursor-pointer text-xs font-bold"
-                title="View All Ads"
-              >
-                ✕
-              </button>
-            </div>
-          )}
-          <DualToneHeading
-            as="h2"
-            size="lg"
-            theme="auto"
-            primaryText={currentCategory && currentCategory !== 'All' ? `${currentCategory}` : "Available"}
-            accentText={
-              currentCategory && currentCategory !== 'All'
-                ? ['in Sri Lanka', 'Verified Deals', 'Latest Listings']
-                : ['Advertisements', 'Verified Ads', 'Classified Deals']
-            }
-            animationType="rotate"
-            rotationInterval={4200}
-            align="left"
-            showUnderline={false}
-            subtitle={
-              currentCategory && currentCategory !== 'All'
-                ? `Explore verified ${currentCategory.toLowerCase()} listings with direct seller contact`
-                : "Verified marketplace listings with seller telephone & direct WhatsApp"
-            }
-            id="listings-dual-tone-heading"
-          />
+      {/* Modern Editorial Section Header & Single-Line Toolbar */}
+      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 mb-6">
+        <div className="space-y-1">
+          <div className="flex items-baseline gap-2.5 flex-wrap">
+            <h2
+              id="listings-dual-tone-heading"
+              className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white"
+            >
+              {currentCategory && currentCategory !== 'All'
+                ? `${currentCategory} in Sri Lanka`
+                : 'Latest listings'}
+            </h2>
+            <span className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium tabular-nums">
+              {displayListings.length} {displayListings.length === 1 ? 'ad' : 'ads'}
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+            {currentCategory && currentCategory !== 'All'
+              ? `Explore ${currentCategory.toLowerCase()} listings with direct call & WhatsApp contact.`
+              : 'Direct seller contact with verified phone and WhatsApp across Sri Lanka.'}
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-          {/* Save Search Alert Button */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {/* Clean Intent Filter Segmented Control (Replaces Emoji Bar) */}
+          <div className="hidden sm:flex items-center bg-slate-100 dark:bg-white/8 p-1 rounded-xl text-xs font-semibold">
+            {[
+              { label: 'All', filter: 'all' as const },
+              { label: 'Verified', filter: 'verified' as const },
+              { label: 'Featured', filter: 'featured' as const },
+            ].map((tab) => {
+              const isActive = activeTrendFilter === tab.filter;
+              return (
+                <button
+                  key={tab.filter}
+                  type="button"
+                  onClick={() => setActiveTrendFilter(tab.filter)}
+                  className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? 'bg-white dark:bg-[#1E2230] text-slate-900 dark:text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Save Search Alert */}
           <button
             type="button"
             onClick={handleSaveSearchToggle}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               isSearchSaved
-                ? 'bg-[#FF5A36] text-white border-[#FF5A36] shadow-xs'
-                : 'bg-white dark:bg-[#151822] text-gray-700 dark:text-gray-200 border-gray-200 dark:border-white/10 hover:border-[#FF5A36]/50'
+                ? 'bg-[#FF5A36] text-white'
+                : 'bg-slate-100 dark:bg-white/8 text-slate-700 dark:text-slate-200 hover:bg-slate-200/80 dark:hover:bg-white/12'
             }`}
             title="Save this search and get instant alerts for new matching ads"
           >
             {isSearchSaved ? (
-              <BellRing className="w-3.5 h-3.5" />
+              <BellRing className="w-3.5 h-3.5 shrink-0" />
             ) : (
-              <Bell className="w-3.5 h-3.5 text-[#FF5A36]" />
+              <Bell className="w-3.5 h-3.5 text-[#FF5A36] shrink-0" />
             )}
-            <span>{isSearchSaved ? 'Search Saved' : 'Save Search'}</span>
+            <span>{isSearchSaved ? 'Saved' : 'Save search'}</span>
           </button>
 
-          {/* View Mode Toggle: Grid vs Map */}
-          <div className="flex items-center bg-gray-100 dark:bg-[#181920] p-1 rounded-xl border border-gray-200 dark:border-white/10 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => handleSwitchView('grid')}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
-                currentViewMode === 'grid'
-                  ? 'bg-white dark:bg-[#2A2E3D] text-gray-900 dark:text-white shadow-2xs font-semibold'
-                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-              }`}
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              <span>Grid View</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSwitchView('map')}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer relative ${
-                currentViewMode === 'map'
-                  ? 'bg-[#FF5A36] text-white shadow-2xs font-semibold'
-                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-              }`}
-            >
-              <Compass className="w-3.5 h-3.5 text-current" />
-              <span>Map & Near Me</span>
-              <span className="text-[11px] bg-emerald-600 text-white font-semibold px-1.5 py-0.5 rounded-md">
-                Live
-              </span>
-            </button>
-          </div>
-
-          {/* Verified Sellers Toolbar Toggle */}
+          {/* Verified Sellers Toggle */}
           {onToggleVerifiedOnly && (
             <button
               type="button"
               onClick={onToggleVerifiedOnly}
               aria-pressed={verifiedOnly}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer border ${
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 verifiedOnly
-                  ? 'bg-emerald-600 text-white border-emerald-600'
-                  : 'bg-white dark:bg-[#151822] text-gray-700 dark:text-gray-200 border-gray-200 dark:border-white/10 hover:border-emerald-500/50 hover:text-emerald-700 dark:hover:text-emerald-400'
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-slate-100 dark:bg-white/8 text-slate-700 dark:text-slate-200 hover:bg-slate-200/80 dark:hover:bg-white/12'
               }`}
               title="Show ads from verified sellers only"
             >
-              <ShieldCheck className={`w-3.5 h-3.5 ${verifiedOnly ? 'text-white' : 'text-emerald-500'}`} />
+              <ShieldCheck className={`w-3.5 h-3.5 shrink-0 ${verifiedOnly ? 'text-white' : 'text-emerald-500'}`} />
               <span>Verified</span>
             </button>
           )}
 
-          <span className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 font-medium tabular-nums">
-            Showing <strong className="text-gray-900 dark:text-white font-semibold">{displayListings.length}</strong> ad(s)
-          </span>
+          {/* Grid vs Map Segmented Control */}
+          <div className="flex items-center bg-slate-100 dark:bg-white/8 p-1 rounded-xl text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => handleSwitchView('grid')}
+              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                currentViewMode === 'grid'
+                  ? 'bg-white dark:bg-[#1E2230] text-slate-900 dark:text-white shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+              <span>Grid</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSwitchView('map')}
+              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                currentViewMode === 'map'
+                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-950 shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Compass className="w-3.5 h-3.5 shrink-0" />
+              <span>Map</span>
+            </button>
+          </div>
 
-          <div className="flex items-center gap-1.5 bg-white dark:bg-[#151822] border border-gray-200 dark:border-white/10 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm text-gray-700 dark:text-gray-200">
-            <ArrowUpDown className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400" />
+          {/* Sort Select */}
+          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-white/8 rounded-xl px-3 py-2 text-xs text-slate-700 dark:text-slate-200">
+            <ArrowUpDown className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
             <select
               value={sortBy}
               onChange={(e) => onSortChange(e.target.value)}
               aria-label="Sort listings"
-              className="bg-transparent border-none outline-none font-medium text-gray-700 dark:text-gray-200 cursor-pointer"
+              className="bg-transparent border-none outline-none font-semibold text-slate-800 dark:text-slate-100 cursor-pointer"
             >
-              <option value="recommended" className="bg-white dark:bg-[#151822] text-gray-900 dark:text-white">Recommended (Featured)</option>
-              <option value="newest" className="bg-white dark:bg-[#151822] text-gray-900 dark:text-white">Newest First</option>
-              <option value="price-asc" className="bg-white dark:bg-[#151822] text-gray-900 dark:text-white">Price: Low to High</option>
-              <option value="price-desc" className="bg-white dark:bg-[#151822] text-gray-900 dark:text-white">Price: High to Low</option>
-              <option value="views" className="bg-white dark:bg-[#151822] text-gray-900 dark:text-white">Most Viewed</option>
+              <option value="recommended" className="bg-white dark:bg-[#151822] text-slate-900 dark:text-white">Recommended</option>
+              <option value="newest" className="bg-white dark:bg-[#151822] text-slate-900 dark:text-white">Newest first</option>
+              <option value="price-asc" className="bg-white dark:bg-[#151822] text-slate-900 dark:text-white">Price: Low to high</option>
+              <option value="price-desc" className="bg-white dark:bg-[#151822] text-slate-900 dark:text-white">Price: High to low</option>
+              <option value="views" className="bg-white dark:bg-[#151822] text-slate-900 dark:text-white">Most viewed</option>
             </select>
           </div>
         </div>
-      </motion.div>
+      </div>
 
-      {/* Conditional: Interactive Map View vs Standard Grid */}
+      {/* Conditional: Interactive Map View vs Editorial Grid */}
       {currentViewMode === 'map' ? (
         <Suspense
           fallback={
-            <div className="w-full h-[420px] rounded-2xl bg-gray-100 dark:bg-[#151822] border border-gray-200 dark:border-[#252836] flex items-center justify-center text-sm font-semibold text-gray-500 dark:text-gray-400">
+            <div className="w-full h-[420px] rounded-2xl bg-slate-100 dark:bg-[#151822] flex items-center justify-center text-sm font-medium text-slate-500 dark:text-slate-400">
               Loading Sri Lanka Interactive Map...
             </div>
           }
@@ -1513,14 +1493,20 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
           />
         </Suspense>
       ) : isLoading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5 sm:gap-3.5">
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => (
-            <div key={i} className="bg-white dark:bg-[#151822] rounded-2xl border border-gray-200 dark:border-white/10 overflow-hidden animate-pulse">
-              <div className="aspect-[4/3] bg-gray-200 dark:bg-gray-800 w-full" />
-              <div className="p-3 space-y-2">
-                <div className="h-3 bg-gray-200 dark:bg-gray-800 rounded w-1/3" />
-                <div className="h-4 bg-gray-200 dark:bg-gray-800 rounded w-4/5" />
-                <div className="h-4 bg-gray-200 dark:bg-gray-800 rounded w-1/2" />
+        <div
+          className={
+            inSidebarLayout
+              ? 'grid grid-cols-2 md:grid-cols-3 gap-4 sm:gap-5'
+              : 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6'
+          }
+        >
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={i} className="animate-pulse space-y-3">
+              <div className="aspect-[4/3] rounded-2xl bg-slate-200 dark:bg-white/10 w-full" />
+              <div className="space-y-2 px-0.5">
+                <div className="h-3 bg-slate-200 dark:bg-white/10 rounded w-2/5" />
+                <div className="h-4 bg-slate-200 dark:bg-white/10 rounded w-4/5" />
+                <div className="h-4 bg-slate-200 dark:bg-white/10 rounded w-1/2" />
               </div>
             </div>
           ))}
@@ -1624,7 +1610,11 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
           variants={listContainerVariants}
           initial="hidden"
           animate="visible"
-          className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5 sm:gap-3.5"
+          className={
+            inSidebarLayout
+              ? 'grid grid-cols-2 md:grid-cols-3 gap-4 sm:gap-5'
+              : 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6'
+          }
         >
           {displayListings.slice(0, visibleCount).map((item) => {
             const isFav = favorites.includes(item.id);
@@ -1636,7 +1626,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                 key={item.id}
                 variants={cardItemVariants}
                 onClick={() => onSelectListing(item)}
-                className="group bg-white dark:bg-[#151822] rounded-2xl border border-gray-200 dark:border-white/10 hover:border-[#FF5A36]/75 dark:hover:border-[#FF5A36] overflow-hidden shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col relative"
+                className="group rounded-2xl cursor-pointer flex flex-col relative transition-transform duration-200 hover:-translate-y-0.5"
               >
                 {/* Single Primary Status Tag on Top Left */}
                 {(() => {
@@ -1773,8 +1763,8 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                   </button>
                 </div>
 
-                {/* Uniform Aspect-Ratio Card Media */}
-                <div className="w-full aspect-[4/3] overflow-hidden bg-gray-100 dark:bg-[#101218] relative">
+                {/* Uniform Aspect-Ratio Editorial Media Frame */}
+                <div className="w-full aspect-[4/3] rounded-2xl overflow-hidden bg-slate-100 dark:bg-[#151822] ring-1 ring-slate-200/70 dark:ring-white/8 group-hover:ring-[#FF5A36]/45 transition-all relative">
                   {item.videoUrl ? (
                     <div className="w-full h-full relative">
                       <video
@@ -1787,8 +1777,8 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none" />
-                      <div className="absolute bottom-2 left-2 bg-purple-950/85 backdrop-blur-xs text-purple-200 border border-purple-400/40 text-[11px] font-semibold px-2 py-0.5 rounded-md flex items-center gap-1 pointer-events-none">
-                        <Play className="w-3 h-3 fill-current text-purple-300" />
+                      <div className="absolute bottom-2.5 left-2.5 bg-black/70 backdrop-blur-xs text-white text-[11px] font-semibold px-2 py-0.5 rounded-md flex items-center gap-1 pointer-events-none">
+                        <Play className="w-3 h-3 fill-current" />
                         <span>Video</span>
                       </div>
                     </div>
@@ -1810,7 +1800,7 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                     />
                   )}
                   {item.images && item.images.length > 1 && !item.videoUrl && (
-                    <div className="absolute bottom-2 right-2 bg-black/65 backdrop-blur-xs text-white text-[11px] font-semibold px-2 py-0.5 rounded-md flex items-center gap-1 pointer-events-none tabular-nums">
+                    <div className="absolute bottom-2.5 right-2.5 bg-black/65 backdrop-blur-xs text-white text-[11px] font-semibold px-2 py-0.5 rounded-md flex items-center gap-1 pointer-events-none tabular-nums">
                       <Images className="w-3 h-3" />
                       <span>{item.images.length}</span>
                     </div>
@@ -1827,21 +1817,26 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                   )}
                 </div>
 
-                {/* Card Body */}
-                <div className={`flex-1 flex flex-col justify-between ${gridDensity === 'compact' ? 'p-3' : 'p-4'}`}>
+                {/* Open Editorial Card Body */}
+                <div className="flex-1 flex flex-col justify-between pt-3 px-0.5">
                   <div>
-                    <span className="text-[11px] font-semibold text-[#FF5A36] uppercase tracking-wider line-clamp-1">
-                      {item.serviceTrade || item.category}
-                    </span>
+                    <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+                      <span className="text-[#FF5A36] font-semibold truncate">
+                        {item.serviceTrade || item.category}
+                      </span>
+                      <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                      <span className="truncate">{item.location}</span>
+                    </div>
+
                     <h3
-                      className={`font-semibold text-gray-900 dark:text-white line-clamp-2 leading-snug group-hover:text-[#FF5A36] transition-colors mt-1 ${
-                        gridDensity === 'compact' ? 'text-xs sm:text-sm' : 'text-sm sm:text-base'
+                      className={`font-semibold text-slate-900 dark:text-white line-clamp-2 leading-snug group-hover:text-[#FF5A36] transition-colors mt-1 ${
+                        gridDensity === 'compact' ? 'text-xs sm:text-sm' : 'text-sm sm:text-[15px]'
                       }`}
                     >
                       {item.title}
                     </h3>
 
-                    {/* Clean Unboxed Typographic Specification Highlights */}
+                    {/* Clean Unboxed Specification Highlights */}
                     {(() => {
                       const specs: string[] = [];
                       if (item.serviceExperience) specs.push(item.serviceExperience);
@@ -1860,18 +1855,21 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                       const visibleSpecs = specs.filter(Boolean).slice(0, 3);
                       if (visibleSpecs.length === 0) return null;
                       return (
-                        <p className="mt-1 text-[11px] sm:text-xs font-medium text-gray-500 dark:text-gray-400 truncate tabular-nums">
+                        <p className="mt-1 text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 truncate tabular-nums">
                           {visibleSpecs.join(' · ')}
                         </p>
                       );
                     })()}
+                  </div>
+
+                  <div className="mt-2 pt-2 border-t border-slate-200/60 dark:border-white/6 flex items-baseline justify-between gap-2">
                     <div
-                      className={`font-bold text-[#111217] dark:text-white tabular-nums mt-1.5 ${
-                        gridDensity === 'compact' ? 'text-sm sm:text-base' : 'text-base sm:text-lg'
+                      className={`font-bold text-slate-950 dark:text-white tabular-nums tracking-tight ${
+                        gridDensity === 'compact' ? 'text-sm' : 'text-[15px] sm:text-base'
                       }`}
                     >
                       {item.category === 'Services' && item.pricingType === 'quote' ? (
-                        'Quote on Request'
+                        'Quote'
                       ) : item.category === 'Services' && item.pricingType === 'hourly' ? (
                         `${formatLKR(item.price)}/hr`
                       ) : item.category === 'Services' && item.pricingType === 'starting_at' ? (
@@ -1879,55 +1877,36 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
                       ) : item.pricingType === 'per_weekend' ? (
                         <span>
                           {formatLKR(item.price)}
-                          <span className="text-[11px] sm:text-xs font-medium text-gray-500 dark:text-gray-400 ml-1">/ wknd</span>
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 ml-1">/wknd</span>
                         </span>
                       ) : item.pricingType === 'per_night' || item.category === 'Holiday Homes' ? (
                         <span>
                           {formatLKR(item.price)}
-                          <span className="text-[11px] sm:text-xs font-medium text-emerald-700 dark:text-emerald-400 ml-1">/ night</span>
+                          <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 ml-1">/night</span>
                         </span>
                       ) : item.pricingType === 'monthly' || item.category === 'Boardings & Annexes' ? (
                         <span>
                           {formatLKR(item.price)}
-                          <span className="text-[11px] sm:text-xs font-medium text-[#FF5A36] ml-1">/ month</span>
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 ml-1">/mo</span>
                         </span>
                       ) : item.pricingType === 'daily' || (item.category === 'Cars for Rent' && item.pricingType !== 'fixed' && item.pricingType !== 'monthly') ? (
                         <span>
                           {formatLKR(item.price)}
-                          <span className="text-[11px] sm:text-xs font-medium text-[#FF5A36] ml-1">/ day</span>
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 ml-1">/day</span>
                         </span>
                       ) : (
                         formatLKR(item.price)
                       )}
                     </div>
-                  </div>
 
-                  <div className="mt-2.5 pt-2.5 border-t border-gray-100 dark:border-[#252836] text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 font-medium text-gray-600 dark:text-gray-300 truncate max-w-[58%]">
-                        <MapPin className="w-3 h-3 text-[#FF5A36] shrink-0" />
-                        <span className="truncate">{item.location}</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-[11px] text-gray-400 dark:text-gray-500 shrink-0">
-                        <Clock className="w-3 h-3" />
-                        <span>{item.date}</span>
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between text-[11px] text-gray-400 dark:text-gray-500 tabular-nums">
-                      <span className="inline-flex items-center gap-1">
-                        <Eye className="w-3 h-3" />
-                        <span>{item.views || 0} views</span>
-                      </span>
+                    <div className="flex items-center gap-2 text-[11px] text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
                       {item.sellerRating ? (
-                        <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
+                        <span className="inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-400 font-semibold">
                           <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
                           <span>{item.sellerRating.toFixed(1)}</span>
                         </span>
                       ) : (
-                        <span className="font-medium text-gray-500 dark:text-gray-400 truncate max-w-[50%]">
-                          {item.userId === 'system' ? 'Verified' : 'HUTA Member'}
-                        </span>
+                        <span>{item.date}</span>
                       )}
                     </div>
                   </div>
@@ -1938,22 +1917,22 @@ export const ListingsSection: React.FC<ListingsSectionProps> = ({
         </motion.div>
       )}
 
-      {/* Clean Load More Pagination so lower homepage sections remain easily discoverable */}
+      {/* Clean Load More Pagination */}
       {currentViewMode === 'grid' && !isLoading && displayListings.length > visibleCount && (
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+        <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
-            onClick={() => setVisibleCount((prev) => prev + 18)}
-            className="px-6 py-2.5 rounded-xl bg-white dark:bg-[#151822] hover:bg-gray-50 dark:hover:bg-[#1E2230] text-gray-900 dark:text-white border border-gray-200 dark:border-white/15 text-xs sm:text-sm font-semibold shadow-xs transition-colors cursor-pointer"
+            onClick={() => setVisibleCount((prev) => prev + 16)}
+            className="px-6 py-2.5 rounded-full bg-slate-900 dark:bg-white hover:bg-[#FF5A36] dark:hover:bg-[#FF5A36] text-white dark:text-slate-950 dark:hover:text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
           >
-            Load More Ads ({displayListings.length - visibleCount} remaining)
+            Load more ads ({displayListings.length - visibleCount} remaining)
           </button>
           <button
             type="button"
             onClick={() => setVisibleCount(displayListings.length)}
-            className="px-4 py-2.5 rounded-xl bg-orange-50 dark:bg-orange-950/30 hover:bg-orange-100 dark:hover:bg-orange-950/50 text-[#FF5A36] border border-[#FF5A36]/25 text-xs font-semibold transition-colors cursor-pointer"
+            className="px-4 py-2.5 rounded-full bg-slate-100 dark:bg-white/8 hover:bg-slate-200 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
           >
-            Show All ({displayListings.length})
+            Show all ({displayListings.length})
           </button>
         </div>
       )}

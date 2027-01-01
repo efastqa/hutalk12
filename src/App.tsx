@@ -1749,10 +1749,22 @@ export default function App() {
               onOpenHotNews={() => setCurrentTab('hot_news')}
             />
 
-            {/* Popular Districts Bar - Right above listings for fast local filtering (hidden on phone view) */}
-            <div className="hidden md:block max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-1 pb-1">
-              <div className="bg-white/90 dark:bg-[#151822]/90 backdrop-blur-xl border border-gray-200/80 dark:border-white/10 rounded-2xl p-2.5 sm:p-3 shadow-sm dark:shadow-[0_8px_24px_rgba(0,0,0,0.35)] flex items-center gap-2 overflow-x-auto scrollbar-none text-xs transition-colors">
-                <span className="flex items-center gap-1.5 text-gray-800 dark:text-gray-200 font-black whitespace-nowrap shrink-0 px-2">
+            {/* District × Category SEO Breadcrumb & Summary Banner */}
+            <DistrictCategorySeoBanner
+              selectedDistrict={selectedLocation}
+              selectedCategory={selectedCategory}
+              matchingCount={filteredListings.length}
+              onSelectDistrictCategory={(dist, cat) => {
+                setSelectedLocation(dist || 'All Sri Lanka');
+                setSelectedCategory(cat || 'All');
+              }}
+              onOpenAllDistricts={() => setCurrentTab('districts')}
+            />
+
+            {/* Horizontal Popular Districts Quick Filter Strip */}
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-1">
+              <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 mr-1">
                   <MapPin className="w-3.5 h-3.5 text-[#FF5A36]" />
                   <span>Districts:</span>
                 </span>
@@ -1766,7 +1778,6 @@ export default function App() {
                   'Kurunegala',
                   'Jaffna',
                   'Matara',
-                  'Anuradhapura',
                   'Negombo',
                 ].map((dist) => {
                   const isActive = selectedLocation === dist;
@@ -1775,10 +1786,10 @@ export default function App() {
                       key={dist}
                       type="button"
                       onClick={() => setSelectedLocation(dist)}
-                      className={`px-3 py-1.5 rounded-xl whitespace-nowrap font-bold transition-all cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                         isActive
-                          ? 'bg-gradient-to-r from-[#FF5A36] to-[#FF7A59] text-white shadow-xs'
-                          : 'bg-gray-100/80 dark:bg-white/5 text-gray-700 dark:text-gray-300 hover:bg-gray-200/80 dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-white border border-gray-200/50 dark:border-white/5'
+                          ? 'bg-[#FF5A36] text-white'
+                          : 'bg-slate-100 dark:bg-white/8 text-slate-700 dark:text-slate-200 hover:bg-slate-200/80 dark:hover:bg-white/14'
                       }`}
                     >
                       {dist}
@@ -1791,26 +1802,14 @@ export default function App() {
                     e.preventDefault();
                     setCurrentTab('districts');
                   }}
-                  className="px-3 py-1.5 rounded-xl whitespace-nowrap font-extrabold bg-[#FF5A36]/10 hover:bg-[#FF5A36] text-[#FF5A36] hover:text-white border border-[#FF5A36]/25 transition-all shrink-0 cursor-pointer"
+                  className="px-2.5 py-1.5 text-xs font-semibold text-[#FF5A36] hover:underline whitespace-nowrap shrink-0"
                 >
-                  All 25 Districts →
+                  All 25 districts →
                 </a>
               </div>
             </div>
 
-            {/* District × Category SEO Breadcrumb & Summary Banner */}
-            <DistrictCategorySeoBanner
-              selectedDistrict={selectedLocation}
-              selectedCategory={selectedCategory}
-              matchingCount={filteredListings.length}
-              onSelectDistrictCategory={(dist, cat) => {
-                setSelectedLocation(dist || 'All Sri Lanka');
-                setSelectedCategory(cat || 'All');
-              }}
-              onOpenAllDistricts={() => setCurrentTab('districts')}
-            />
-
-            {/* Classified Advertisements Grid & Interactive Map */}
+            {/* Full-Width Marketplace Listings Feed */}
             <ListingsSection
               listings={filteredListings}
               sortBy={sortBy}
@@ -1909,17 +1908,17 @@ export default function App() {
               />
             )}
 
-            {/* Consolidated 2-Column Bento Section: HUTA IN Community & Direct Buyer-Seller */}
-            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 my-6 sm:my-8">
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-                {/* Left Bento Card: HUTA IN Spotlight Event Banner */}
+            {/* Modern 2-Column Editorial Spotlight Section */}
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 my-10 sm:my-12">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 items-stretch">
+                {/* Left Card: HUTA IN Spotlight Event */}
                 <div
                   onClick={() => {
                     setHutaInFocus('events');
                     setHutaInScrollNonce((n) => n + 1);
                     setCurrentTab('huta_in');
                   }}
-                  className="bg-[#11141E] border border-white/10 rounded-2xl overflow-hidden text-white relative min-h-[210px] sm:min-h-[230px] h-full shadow-xs group cursor-pointer"
+                  className="bg-[#0F131D] rounded-3xl overflow-hidden text-white relative min-h-[240px] sm:min-h-[260px] h-full group cursor-pointer"
                 >
                   {activeHomeEvent ? (
                     <>
@@ -1938,13 +1937,11 @@ export default function App() {
                           <Calendar className="w-10 h-10 text-white/25" />
                         </div>
                       )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#11141E]/95 via-[#11141E]/30 to-black/30" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#0B0E16]/95 via-[#0B0E16]/35 to-black/25" />
 
-                      {/* Top Badges & Multi-Event Switcher */}
-                      <div className="relative z-10 p-4 flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FF5A36] text-white text-[11px] font-bold shadow-xs">
-                          <Sparkles className="w-3 h-3" />
-                          <span>{activeHomeEvent.badge || 'Spotlight Event'}</span>
+                      <div className="relative z-10 p-5 flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-orange-300">
+                          {activeHomeEvent.badge || 'Spotlight Event'}
                         </span>
 
                         <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
@@ -1955,13 +1952,13 @@ export default function App() {
                                 setInitialAdminTab('spotlight');
                                 setCurrentTab('admin_dashboard');
                               }}
-                              className="px-2.5 py-1 rounded-lg bg-black/55 hover:bg-black/75 backdrop-blur-xs text-[11px] font-semibold text-white/90 border border-white/15 transition-colors cursor-pointer"
+                              className="px-2.5 py-1 rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-xs text-[11px] font-semibold text-white/90 transition-colors cursor-pointer"
                             >
                               Manage
                             </button>
                           )}
                           {homeSpotlightEvents.length > 1 && (
-                            <div className="flex items-center gap-1 bg-black/55 backdrop-blur-xs rounded-lg p-0.5 border border-white/15">
+                            <div className="flex items-center gap-1 bg-black/55 backdrop-blur-xs rounded-full p-0.5">
                               <button
                                 type="button"
                                 aria-label="Previous event"
@@ -1970,7 +1967,7 @@ export default function App() {
                                     (prev) => (prev - 1 + homeSpotlightEvents.length) % homeSpotlightEvents.length
                                   )
                                 }
-                                className="p-1 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                                className="p-1 rounded-full text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                               >
                                 <ChevronLeft className="w-3.5 h-3.5" />
                               </button>
@@ -1983,7 +1980,7 @@ export default function App() {
                                 onClick={() =>
                                   setHomeEventIndex((prev) => (prev + 1) % homeSpotlightEvents.length)
                                 }
-                                className="p-1 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                                className="p-1 rounded-full text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                               >
                                 <ChevronRight className="w-3.5 h-3.5" />
                               </button>
@@ -1992,61 +1989,60 @@ export default function App() {
                         </div>
                       </div>
 
-                      {/* Event Caption */}
-                      <div className="absolute bottom-3.5 left-4 right-4 z-10 flex items-end justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="text-[11px] font-semibold text-orange-300 truncate">
+                      <div className="absolute bottom-5 left-5 right-5 z-10 flex items-end justify-between gap-3">
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-xs font-medium text-white/80 truncate tabular-nums">
                             {activeHomeEvent.date || `${activeHomeEvent.month} ${activeHomeEvent.day}`} · {activeHomeEvent.district}
                           </p>
-                          <h4 className="text-sm sm:text-base font-bold text-white truncate">
+                          <h4 className="text-base sm:text-lg font-bold text-white truncate tracking-tight">
                             {activeHomeEvent.title}
                           </h4>
-                          <p className="text-[11px] text-gray-300 truncate">
+                          <p className="text-xs text-white/70 truncate">
                             {activeHomeEvent.venue || activeHomeEvent.location}
                           </p>
                         </div>
-                        <span className="shrink-0 text-[11px] font-semibold text-white/90 bg-white/10 backdrop-blur-xs border border-white/15 px-2.5 py-1 rounded-lg">
+                        <span className="shrink-0 text-xs font-semibold text-white bg-white/15 backdrop-blur-xs px-3 py-1 rounded-full tabular-nums">
                           {activeHomeEvent.price}
                         </span>
                       </div>
                     </>
                   ) : (
-                    <div className="h-full min-h-[210px] flex flex-col items-center justify-center p-6 text-center gap-2 bg-gradient-to-br from-[#161B2B] via-[#11141E] to-[#0B0E17]">
+                    <div className="h-full min-h-[240px] flex flex-col items-center justify-center p-6 text-center gap-2 bg-gradient-to-br from-[#161B2B] via-[#11141E] to-[#0B0E17]">
                       <Calendar className="w-9 h-9 text-[#FF5A36]" />
                       <span className="text-sm font-semibold text-white">Explore Sri Lanka Events on HUTA IN</span>
                     </div>
                   )}
                 </div>
 
-                {/* Right Bento Card: Direct Buyer-Seller Connection */}
-                <div className="bg-white dark:bg-[#151822] border border-gray-200 dark:border-white/10 rounded-2xl p-6 flex flex-col justify-between gap-5 shadow-xs transition-colors">
-                  <div className="space-y-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#FF5A36]">
-                      <span>Direct Buyer-Seller Connection</span>
+                {/* Right Card: Clean Post Ad / Buyer Request Callout */}
+                <div className="bg-white dark:bg-[#131620] ring-1 ring-slate-200/80 dark:ring-white/10 rounded-3xl p-7 sm:p-8 flex flex-col justify-between gap-6 transition-colors">
+                  <div className="space-y-2.5">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[#FF5A36]">
+                      Direct Buyer-Seller Connection
                     </span>
-                    <h3 className="text-lg sm:text-xl font-bold tracking-tight text-gray-900 dark:text-white">
+                    <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white leading-snug text-balance">
                       Have something to sell, or looking to buy in Sri Lanka?
                     </h3>
-                    <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-                      Post a free sale ad in 60 seconds, or post a Looking For buyer request with your budget to receive direct offers.
+                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed max-w-lg">
+                      Post a free ad in under a minute, or share a buyer request with your budget to hear directly from sellers.
                     </p>
                   </div>
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={handleQuickCreateBuyerRequest}
-                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:bg-[#FF5A36] dark:hover:bg-[#FF5A36] dark:hover:text-white font-semibold text-sm transition-colors cursor-pointer"
-                    >
-                      <MessageSquarePlus className="w-4 h-4" />
-                      <span>Looking For · Buyer Request</span>
-                    </button>
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                     <button
                       type="button"
                       onClick={handleOpenPostAd}
-                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#FF5A36] hover:bg-[#E04826] text-white font-semibold text-sm transition-colors cursor-pointer"
+                      className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#FF5A36] hover:bg-[#E04826] text-white font-semibold text-sm transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      <PlusCircle className="w-4 h-4" />
-                      <span>Post Free Ad</span>
+                      <PlusCircle className="w-4 h-4 shrink-0" />
+                      <span>Post free ad</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleQuickCreateBuyerRequest}
+                      className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-slate-100 dark:bg-white/8 text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-white/14 font-semibold text-sm transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <MessageSquarePlus className="w-4 h-4 shrink-0" />
+                      <span>Post buyer request</span>
                     </button>
                   </div>
                 </div>

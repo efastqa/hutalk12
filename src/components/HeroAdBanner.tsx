@@ -431,7 +431,7 @@ export const HeroAdBanner: React.FC<HeroAdBannerProps> = ({
                         muted
                         playsInline
                         preload="auto"
-                        className="w-full h-full object-cover opacity-85 sm:opacity-90 filter brightness-105 contrast-110"
+                        className="w-full h-full object-cover object-center opacity-85 sm:opacity-90 filter brightness-105 contrast-110"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#0e1017]/90 via-[#0e1017]/40 to-[#0e1017]/60" />
                     </div>
@@ -441,7 +441,7 @@ export const HeroAdBanner: React.FC<HeroAdBannerProps> = ({
                         src={ad.bgImage}
                         alt=""
                         referrerPolicy="no-referrer"
-                        className={`absolute inset-0 w-full h-full object-cover pointer-events-none rounded-3xl ${
+                        className={`absolute inset-0 w-full h-full object-cover object-center pointer-events-none rounded-3xl ${
                           isLightBanner ? 'opacity-20 dark:opacity-30' : 'opacity-40 filter brightness-95'
                         }`}
                       />

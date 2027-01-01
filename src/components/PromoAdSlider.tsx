@@ -138,10 +138,10 @@ export const PromoAdSlider: React.FC<PromoAdSliderProps> = ({
 
   const aspectClass =
     aspectPreset === 'compact'
-      ? 'aspect-[21/6] sm:aspect-[24/5]'
+      ? 'aspect-[16/7] sm:aspect-[24/5]'
       : aspectPreset === 'wide'
-      ? 'aspect-[16/8] sm:aspect-[21/7]'
-      : 'aspect-[16/7] sm:aspect-[21/6]';
+      ? 'aspect-[16/9] sm:aspect-[21/7]'
+      : 'aspect-[16/8] sm:aspect-[21/6]';
 
   return (
     <section
@@ -208,7 +208,7 @@ export const PromoAdSlider: React.FC<PromoAdSliderProps> = ({
                 onError={() =>
                   setFailedImages((prev) => ({ ...prev, [currentSlide.id]: true }))
                 }
-                className="w-full h-full object-cover select-none"
+                className="w-full h-full object-cover object-center select-none"
               />
             )}
 

@@ -1,5 +1,4 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { motion } from 'motion/react';
 import {
   RotateCcw,
   ArrowRight,
@@ -26,7 +25,6 @@ import {
   Tag,
 } from 'lucide-react';
 import { Listing, HotNewsArticle } from '../types';
-import { DualToneHeading } from './DualToneHeading';
 import catAntiqueImg from '../assets/images/cat_antique_3d_1796309393529.jpg';
 
 const HOT_NEWS_ICON_SRC = '/assets/categories/hot_news_sri_lanka.jpg';
@@ -448,151 +446,143 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({
   const isAnyCategoryActive = currentCategory !== 'All';
 
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-4">
-      {/* 1. Dual-Tone Heading */}
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35 }}
-        className="text-center mb-6 sm:mb-8"
-      >
-        <DualToneHeading
-          as="h2"
-          size="xl"
-          theme="auto"
-          primaryText="Explore Our"
-          accentText={['Categories', 'Top Sectors', 'Marketplace Hubs']}
-          animationType="rotate"
-          rotationInterval={3600}
-          align="center"
-          showUnderline={false}
-          subtitle="Everything Sri Lanka needs to buy, sell, and discover — all in one place."
-          id="categories-dual-tone-heading"
-        />
-
-        {onViewAllCategories && (
-          <div className="mt-2 flex items-center justify-center">
-            <button
-              type="button"
-              id="view-all-categories-banner-btn"
-              onClick={onViewAllCategories}
-              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#FF5A36] hover:text-[#E04826] transition-colors cursor-pointer group"
-            >
-              <span>Browse All Categories & Services</span>
-              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-            </button>
-          </div>
-        )}
-
-        {isAnyCategoryActive && (
-          <div className="mt-2.5 inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-orange-50/90 dark:bg-orange-950/50 border border-[#FF5A36]/30 text-xs text-[#FF5A36] font-semibold">
-            <span>Filtering by: {currentCategory}</span>
+    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-7 pb-5 border-b border-slate-200/70 dark:border-white/8">
+      <div className="flex items-center justify-between gap-3 mb-5">
+        <div className="flex items-baseline gap-2.5">
+          <h2
+            id="categories-dual-tone-heading"
+            className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white"
+          >
+            Explore <span className="text-[#FF5A36]">Categories</span>
+          </h2>
+          {isAnyCategoryActive && (
             <button
               type="button"
               onClick={() => onSelectCategory('All', '')}
-              className="hover:underline flex items-center gap-1 ml-1 cursor-pointer font-bold"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#FF5A36] hover:text-[#E04826] transition-colors cursor-pointer whitespace-nowrap"
               title="Reset category filter"
             >
               <RotateCcw className="w-3 h-3" />
-              <span>Show All</span>
+              <span>Clear {currentCategory}</span>
             </button>
-          </div>
-        )}
-      </motion.div>
-
-      {/* 3. Architectural Category Grid */}
-      <div className="bg-white dark:bg-[#151822] rounded-2xl p-5 sm:p-7 lg:p-8 border border-gray-200 dark:border-white/10 shadow-xs relative overflow-hidden">
-        <div className="relative grid grid-cols-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-6 gap-x-2 sm:gap-x-4 md:gap-x-5 gap-y-5 sm:gap-y-7">
-          {CATEGORIES_ITEMS.map((cat, idx) => {
-            const isActive =
-              currentCategory.toLowerCase() === cat.key.toLowerCase() ||
-              currentCategory.toLowerCase() === (cat.targetCategory || '').toLowerCase();
-            const count = counts[cat.key] || 0;
-
-            return (
-              <motion.button
-                key={cat.key}
-                type="button"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.22, delay: idx * 0.02 }}
-                whileHover={{ y: -2 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={() => handleCategoryClick(cat)}
-                className={`relative flex flex-col items-center justify-start text-center cursor-pointer select-none group p-1.5 sm:p-2 rounded-2xl transition-all duration-200 ${
-                  isActive
-                    ? 'bg-[#FF5A36]/8 dark:bg-[#FF5A36]/15 border border-[#FF5A36]/45'
-                    : 'hover:bg-gray-50 dark:hover:bg-[#1B1F2D] border border-transparent hover:border-gray-200/80 dark:hover:border-white/10'
-                }`}
-                title={`Browse ${cat.label} (${count} ads)`}
-              >
-                {/* Uniform Modern 3D Studio Squircle Frame */}
-                <div
-                  className={`relative w-14 h-14 sm:w-[72px] sm:h-[72px] md:w-20 md:h-20 rounded-2xl bg-white dark:bg-[#191E2C] dark:bg-[radial-gradient(circle_at_center,rgba(216,223,235,0.92)_0%,rgba(122,135,156,0.58)_58%,rgba(25,30,44,0.98)_100%)] border overflow-hidden mb-1.5 transition-all duration-200 flex items-center justify-center ${
-                    isActive
-                      ? 'border-[#FF5A36] ring-2 ring-[#FF5A36] ring-offset-2 ring-offset-white dark:ring-offset-[#151822] shadow-sm'
-                      : 'border-gray-200/80 dark:border-white/10 shadow-2xs group-hover:shadow-sm group-hover:border-[#FF5A36]/40 dark:group-hover:border-[#FF5A36]/50'
-                  }`}
-                >
-                  {failedImages[cat.key] ? (
-                    (() => {
-                      const FallbackIcon = CATEGORY_FALLBACK_ICONS[cat.key] || Tag;
-                      return (
-                        <FallbackIcon className="w-7 h-7 sm:w-8 sm:h-8 text-[#FF5A36]" />
-                      );
-                    })()
-                  ) : (
-                    <img
-                      src={imageOverrides[cat.key] || cat.image}
-                      alt={cat.label}
-                      className="w-full h-full object-cover dark:mix-blend-multiply dark:contrast-[1.06] dark:brightness-[1.05] group-hover:scale-105 transition-transform duration-300 ease-out select-none pointer-events-none"
-                      loading="eager"
-                      decoding="async"
-                      onError={() => {
-                        if (cat.fallbackImage && imageOverrides[cat.key] !== cat.fallbackImage) {
-                          setImageOverrides((prev) => ({
-                            ...prev,
-                            [cat.key]: cat.fallbackImage!,
-                          }));
-                        } else {
-                          setFailedImages((prev) => ({
-                            ...prev,
-                            [cat.key]: true,
-                          }));
-                        }
-                      }}
-                    />
-                  )}
-                </div>
-
-                {/* Category Label */}
-                <span
-                  className={`text-xs sm:text-[13px] font-semibold tracking-tight leading-tight text-center transition-colors mt-0.5 line-clamp-2 ${
-                    isActive
-                      ? 'text-[#FF5A36] dark:text-[#FF7A59]'
-                      : 'text-gray-900 dark:text-gray-100 group-hover:text-[#FF5A36] dark:group-hover:text-[#FF5A36]'
-                  }`}
-                >
-                  {cat.label}
-                </span>
-
-                {/* Unboxed Ads Count Metadata */}
-                <span
-                  className={`text-[11px] sm:text-xs font-medium mt-0.5 transition-colors tabular-nums ${
-                    isActive ? 'text-[#FF5A36]/90 dark:text-[#FF7A59]/90' : 'text-gray-500 dark:text-gray-400'
-                  }`}
-                >
-                  {count} ads
-                  {cat.isNew && (
-                    <span className="text-[#FF5A36] dark:text-[#FF7A59] font-semibold">
-                      {' · '}New
-                    </span>
-                  )}
-                </span>
-              </motion.button>
-            );
-          })}
+          )}
         </div>
+
+        {onViewAllCategories && (
+          <button
+            type="button"
+            id="view-all-categories-banner-btn"
+            onClick={onViewAllCategories}
+            className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-[#FF5A36] dark:hover:text-[#FF7A59] transition-colors cursor-pointer group whitespace-nowrap"
+          >
+            <span>View all</span>
+            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+          </button>
+        )}
+      </div>
+
+      {/* Responsive Multi-Row Category Grid */}
+      <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2 sm:gap-3">
+        {CATEGORIES_ITEMS.map((cat) => {
+          const isActive =
+            currentCategory.toLowerCase() === cat.key.toLowerCase() ||
+            currentCategory.toLowerCase() === (cat.targetCategory || '').toLowerCase();
+          const count = counts[cat.key] || 0;
+
+          return (
+            <button
+              key={cat.key}
+              type="button"
+              onClick={() => handleCategoryClick(cat)}
+              className={`flex flex-col items-center text-center cursor-pointer select-none group p-2 rounded-2xl transition-all duration-150 ${
+                isActive
+                  ? 'bg-[#FF5A36]/10 dark:bg-[#FF5A36]/15 ring-1 ring-[#FF5A36]/55'
+                  : 'hover:bg-slate-100/90 dark:hover:bg-white/[0.05]'
+              }`}
+              title={`Browse ${cat.label} (${count} ads)`}
+            >
+              <div
+                className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white dark:bg-[#191E2C] dark:bg-[radial-gradient(circle_at_center,rgba(216,223,235,0.92)_0%,rgba(122,135,156,0.58)_58%,rgba(25,30,44,0.98)_100%)] overflow-hidden mb-1.5 transition-transform duration-200 flex items-center justify-center ${
+                  isActive
+                    ? 'ring-2 ring-[#FF5A36] ring-offset-2 ring-offset-[#F8FAFC] dark:ring-offset-[#0B0C10]'
+                    : 'ring-1 ring-slate-200/80 dark:ring-white/10 group-hover:-translate-y-0.5'
+                }`}
+              >
+                {failedImages[cat.key] ? (
+                  (() => {
+                    const FallbackIcon = CATEGORY_FALLBACK_ICONS[cat.key] || Tag;
+                    return <FallbackIcon className="w-5 h-5 sm:w-6 sm:h-6 text-[#FF5A36]" />;
+                  })()
+                ) : (
+                  <img
+                    src={imageOverrides[cat.key] || cat.image}
+                    alt={cat.label}
+                    className="w-full h-full object-cover dark:mix-blend-multiply dark:contrast-[1.06] dark:brightness-[1.05] group-hover:scale-105 transition-transform duration-200 ease-out select-none pointer-events-none"
+                    loading="eager"
+                    decoding="async"
+                    onError={() => {
+                      if (cat.fallbackImage && imageOverrides[cat.key] !== cat.fallbackImage) {
+                        setImageOverrides((prev) => ({
+                          ...prev,
+                          [cat.key]: cat.fallbackImage!,
+                        }));
+                      } else {
+                        setFailedImages((prev) => ({
+                          ...prev,
+                          [cat.key]: true,
+                        }));
+                      }
+                    }}
+                  />
+                )}
+              </div>
+
+              <span
+                className={`text-[11px] sm:text-xs font-semibold leading-tight text-center transition-colors line-clamp-1 max-w-full ${
+                  isActive
+                    ? 'text-[#FF5A36] dark:text-[#FF7A59]'
+                    : 'text-slate-800 dark:text-slate-100 group-hover:text-[#FF5A36] dark:group-hover:text-[#FF7A59]'
+                }`}
+              >
+                {cat.label}
+              </span>
+
+              <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 mt-0.5 tabular-nums">
+                {count}
+              </span>
+            </button>
+          );
+        })}
+
+        {/* Live Sri Lanka Hot News Tile */}
+        {onOpenHotNews && (
+          <button
+            type="button"
+            onClick={onOpenHotNews}
+            className="flex flex-col items-center text-center cursor-pointer select-none group p-2 rounded-2xl hover:bg-red-50/80 dark:hover:bg-red-500/10 transition-all duration-150"
+            title={currentLiveHeadline ? currentLiveHeadline.title : 'Live Sri Lanka Hot News'}
+          >
+            <div className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-red-600 overflow-hidden mb-1.5 ring-1 ring-red-500/30 group-hover:-translate-y-0.5 transition-transform duration-200 flex items-center justify-center">
+              {hotNewsFailed ? (
+                <Flame className="w-6 h-6 text-white" />
+              ) : (
+                <img
+                  src={HOT_NEWS_ICON_SRC}
+                  alt="Hot News"
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                  onError={() => setHotNewsFailed(true)}
+                />
+              )}
+              <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500 ring-2 ring-white animate-pulse" />
+            </div>
+            <span className="text-[11px] sm:text-xs font-semibold leading-tight text-red-600 dark:text-red-400 line-clamp-1 max-w-full">
+              Hot News
+            </span>
+            <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 mt-0.5">
+              {isLoadingHotNews ? 'Loading' : liveSlides.length > 0 ? 'Live' : 'Read'}
+            </span>
+          </button>
+        )}
       </div>
     </section>
   );

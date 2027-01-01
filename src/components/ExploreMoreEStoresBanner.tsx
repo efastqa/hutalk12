@@ -19,40 +19,32 @@ export function formatLKR(amount: number): string {
 
 export const ExploreMoreEStoresBanner: React.FC<ExploreMoreEStoresBannerProps> = () => {
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 my-4">
-      <div className="rounded-2xl bg-[#11141E] text-white border border-white/10 shadow-xs px-4 sm:px-6 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        {/* Left: Clean Tag & Copy */}
-        <div className="flex items-center gap-3 min-w-0 flex-1 flex-wrap sm:flex-nowrap">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 text-xs font-semibold shrink-0 border border-emerald-400/25">
-            <Store className="w-3.5 h-3.5" />
-            <span>E-Store</span>
-          </span>
-
-          <div className="flex items-center gap-2 min-w-0 flex-1 truncate text-xs sm:text-sm">
-            <span className="font-semibold text-white truncate">
-              Got an Online Store in Sri Lanka?{' '}
-              <span className="text-emerald-400 font-bold">
-                Sell &amp; Showcase Direct
-              </span>
-            </span>
-            <span className="hidden xl:inline text-xs text-gray-400 truncate">
-              · Direct checkout &amp; WhatsApp orders across all 25 districts
-            </span>
+    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 my-6">
+      <div className="rounded-2xl bg-gradient-to-r from-[#0F172A] via-[#111827] to-[#064E3B] border border-emerald-500/20 px-5 sm:px-7 py-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-lg">
+        <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0 ring-1 ring-emerald-400/30">
+            <Store className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-sm sm:text-base font-bold text-white tracking-tight">
+              Run an online store in Sri Lanka?
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-300 mt-0.5 truncate">
+              Open a storefront with direct checkout &amp; WhatsApp orders across all 25 districts.
+            </p>
           </div>
         </div>
 
-        {/* Right: Actions (Opens in new tab) */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
           <a
             href="/estores"
             target="_blank"
             rel="noopener noreferrer"
             title="Explore Sri Lankan E-Stores in New Tab"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-2xs transition-colors cursor-pointer no-underline whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition-colors cursor-pointer no-underline whitespace-nowrap"
           >
-            <Store className="w-3.5 h-3.5" />
-            <span>Explore E-Stores ↗</span>
-            <ArrowRight className="w-3 h-3" />
+            <span>Explore E-Stores</span>
+            <ArrowRight className="w-3.5 h-3.5" />
           </a>
 
           <a
@@ -60,10 +52,10 @@ export const ExploreMoreEStoresBanner: React.FC<ExploreMoreEStoresBannerProps> =
             target="_blank"
             rel="noopener noreferrer"
             title="Register your Sri Lankan online store in New Tab"
-            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold text-xs border border-white/15 transition-colors cursor-pointer no-underline whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white ring-1 ring-white/15 font-semibold text-xs transition-colors cursor-pointer no-underline whitespace-nowrap"
           >
-            <PlusCircle className="w-3.5 h-3.5 text-emerald-400" />
-            <span>+ Register ↗</span>
+            <PlusCircle className="w-3.5 h-3.5 text-emerald-300" />
+            <span>Register store</span>
           </a>
         </div>
       </div>
